@@ -22,7 +22,7 @@ export function FournisseurPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-semibold text-encre-900">
+        <h1 className="text-3xl font-bold text-souk-900">
           Espace fournisseur
         </h1>
         <p className="mt-1 text-sm text-encre-600">

@@ -1,0 +1,4 @@
+Produits détourés (WebP, fond transparent) utilisés par la landing et l'écran de connexion.
+Sources : GitHub abhinav9444/Fruits-Vegetables-Image-Dataset et jscastanos/veggies (licence MIT des dépôts).
+Les images proviennent du web : à créditer dans le rapport (« Photos : jeux de données GitHub cités »).
+Pour remplacer un produit, déposer un WebP/PNG transparent du même nom (ex. tomates.webp).

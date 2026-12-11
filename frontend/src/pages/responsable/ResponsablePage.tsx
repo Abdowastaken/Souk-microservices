@@ -23,7 +23,7 @@ export function ResponsablePage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-semibold text-encre-900">
+        <h1 className="text-3xl font-bold text-souk-900">
           Espace responsable de marché
         </h1>
         <p className="mt-1 text-sm text-encre-600">

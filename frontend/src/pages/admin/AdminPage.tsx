@@ -19,7 +19,7 @@ export function AdminPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-semibold text-encre-900">Espace administrateur</h1>
+        <h1 className="text-3xl font-bold text-souk-900">Espace administrateur</h1>
         <p className="mt-1 text-sm text-encre-600">
           Marchés, abonnements, responsables, validation fournisseurs et
           suspension des comptes.
