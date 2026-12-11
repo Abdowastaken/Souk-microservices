@@ -1,0 +1,55 @@
+# Job d'initialisation du schéma : applique les 5 changelogs Liquibase.
+# L'image souk/liquibase est construite depuis infra/liquibase/Dockerfile.
+# Sync-wave -1 : après MySQL/RabbitMQ, avant les microservices.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: souk-liquibase
+  namespace: souk
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  backoffLimit: 6
+  ttlSecondsAfterFinished: 300
+  template:
+    metadata:
+      labels:
+        app: liquibase
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: liquibase
+          image: souk/liquibase:latest
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              set -euo pipefail
+              for db in utilisateurs_db marche_db catalogue_db commandes_db stock_ventes_db; do
+                echo "==> Liquibase : ${db}"
+                liquibase \
+                  --url="jdbc:mariadb://mysql:3306/${db}" \
+                  --username="${DB_USERNAME}" \
+                  --password="${DB_PASSWORD}" \
+                  --search-path=/liquibase/changelog \
+                  --changelog-file="master-${db}.xml" \
+                  --log-level=INFO \
+                  update
+              done
+          env:
+            - name: DB_USERNAME
+              valueFrom:
+                configMapKeyRef:
+                  name: souk-config
+                  key: DB_USERNAME
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: souk-secrets
+                  key: DB_PASSWORD
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi

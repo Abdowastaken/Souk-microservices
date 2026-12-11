@@ -1,0 +1,53 @@
+# Scrape Prometheus de la pile SOUK (Docker Compose).
+# Tous les services sont joints par leur nom DNS interne au réseau `souk`.
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # Prometheus lui-même (santé de l'instance).
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # Les 5 microservices Laravel exposent /metrics (route interne).
+  - job_name: laravel
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["auth-users:8000"]
+        labels:
+          service: auth-users
+      - targets: ["marche:8000"]
+        labels:
+          service: marche
+      - targets: ["catalogue:8000"]
+        labels:
+          service: catalogue
+      - targets: ["commandes:8000"]
+        labels:
+          service: commandes
+      - targets: ["stock-ventes:8000"]
+        labels:
+          service: stock-ventes
+
+  # Plugin rabbitmq_prometheus, activé dans docker-compose.yml.
+  - job_name: rabbitmq
+    static_configs:
+      - targets: ["rabbitmq:15692"]
+        labels:
+          service: rabbitmq
+
+  # Connexions et requêtes MySQL.
+  - job_name: mysql
+    static_configs:
+      - targets: ["mysqld-exporter:9104"]
+        labels:
+          service: mysql
+
+  # Métriques Nginx lues sur /nginx_status (réseau Docker uniquement).
+  - job_name: nginx
+    static_configs:
+      - targets: ["nginx-exporter:9113"]
+        labels:
+          service: gateway

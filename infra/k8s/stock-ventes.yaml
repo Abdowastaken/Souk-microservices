@@ -1,0 +1,121 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: stock-ventes
+  namespace: souk
+  labels:
+    app: stock-ventes
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: stock-ventes
+  template:
+    metadata:
+      labels:
+        app: stock-ventes
+    spec:
+      containers:
+        - name: stock-ventes
+          image: souk/stock-ventes:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: souk-config
+            - secretRef:
+                name: souk-secrets
+          env:
+            - name: APP_NAME
+              value: SOUK - Stock et Ventes
+            - name: APP_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: souk-secrets
+                  key: APP_KEY_STOCK_VENTES
+            - name: DB_DATABASE
+              value: stock_ventes_db
+            - name: SERVICE_NAME
+              value: stock-ventes
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: stock-ventes
+  namespace: souk
+spec:
+  selector:
+    app: stock-ventes
+  ports:
+    - port: 8000
+      targetPort: 8000
+---
+# Consommateur RabbitMQ (commande.receptionnee -> stocks).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: stock-ventes-worker
+  namespace: souk
+  labels:
+    app: stock-ventes-worker
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: stock-ventes-worker
+  template:
+    metadata:
+      labels:
+        app: stock-ventes-worker
+    spec:
+      containers:
+        - name: stock-ventes-worker
+          image: souk/stock-ventes:latest
+          imagePullPolicy: IfNotPresent
+          command: ["php", "artisan", "rabbitmq:consommer"]
+          envFrom:
+            - configMapRef:
+                name: souk-config
+            - secretRef:
+                name: souk-secrets
+          env:
+            - name: APP_NAME
+              value: SOUK - Stock et Ventes (consommateur)
+            - name: APP_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: souk-secrets
+                  key: APP_KEY_STOCK_VENTES
+            - name: DB_DATABASE
+              value: stock_ventes_db
+            - name: SERVICE_NAME
+              value: stock-ventes
+          resources:
+            requests:
+              cpu: 50m
+              memory: 192Mi
+            limits:
+              memory: 512Mi

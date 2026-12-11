@@ -1,0 +1,51 @@
+# Configuration partagée par les 5 microservices.
+# Les valeurs sont celles de l'environnement de démonstration local Docker Desktop.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: souk-config
+  namespace: souk
+data:
+  APP_ENV: production
+  APP_DEBUG: "false"
+  APP_TIMEZONE: Africa/Casablanca
+  APP_LOCALE: fr
+  APP_FALLBACK_LOCALE: fr
+  APP_FAKER_LOCALE: fr_FR
+  APP_URL: http://localhost:8080
+  LOG_CHANNEL: stderr
+  LOG_LEVEL: info
+  DB_CONNECTION: mysql
+  DB_HOST: mysql
+  DB_PORT: "3306"
+  DB_USERNAME: souk
+  CACHE_STORE: file
+  SESSION_DRIVER: file
+  QUEUE_CONNECTION: sync
+  BROADCAST_CONNECTION: log
+  FILESYSTEM_DISK: local
+  RABBITMQ_HOST: rabbitmq
+  RABBITMQ_PORT: "5672"
+  RABBITMQ_USER: souk
+  RABBITMQ_VHOST: /
+  JWT_TTL: "120"
+  JWT_ALGO: HS256
+---
+# Secrets de DÉMONSTRATION. En production : External Secrets / Sealed Secrets.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: souk-secrets
+  namespace: souk
+type: Opaque
+stringData:
+  MYSQL_ROOT_PASSWORD: root_secret
+  DB_PASSWORD: souk_secret
+  RABBITMQ_PASSWORD: souk_secret
+  SERVICE_TOKEN: change-me-in-production
+  JWT_SECRET: base64:yG+Q+yPGLGYhx5IrDDWev/daCTxpW/t1QFJdaNbvLgw=
+  APP_KEY_AUTH_USERS: base64:+lS811f3TnCXVJKpOADy6g+d0wpYW/pIKxRGj6unqH0=
+  APP_KEY_MARCHE: base64:Aa9MpIzU4aS7UK/a2jsNTRsY0GB8PwYuT6H2AGFNxdE=
+  APP_KEY_CATALOGUE: base64:4WrwaE+7r519sclbIp7O44mOxQ5fWPZaGlcOcRyu2XA=
+  APP_KEY_COMMANDES: base64:TrpbtfcWr/YFO6G3pntOCyYuVtXlAL16Ve8eQ8bJAKA=
+  APP_KEY_STOCK_VENTES: base64:uwbstb7SLtI589iyiySSLEh2h1KcQtsA5QVo/kGsz7o=

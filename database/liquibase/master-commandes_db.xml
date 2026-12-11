@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <include file="changelogs/commandes_db/001-commandes.sql" relativeToChangelogFile="true"/>
+    <include file="changelogs/commandes_db/002-lignes-commande.sql" relativeToChangelogFile="true"/>
+    <include file="changelogs/commandes_db/003-livraisons.sql" relativeToChangelogFile="true"/>
+    <include file="changelogs/commandes_db/004-paiements.sql" relativeToChangelogFile="true"/>
+    <include file="changelogs/commandes_db/005-reclamations.sql" relativeToChangelogFile="true"/>
+    <include file="changelogs/commandes_db/006-strikes.sql" relativeToChangelogFile="true"/>
+    <include file="changelogs/commandes_db/007-suspensions.sql" relativeToChangelogFile="true"/>
+
+</databaseChangeLog>

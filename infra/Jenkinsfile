@@ -1,0 +1,140 @@
+// Pipeline CI/CD SOUK.
+// Déclenchement : webhook Git (plugin GitHub / GitLab) ou pollSCM.
+// Le stage final met à jour les tags d'images dans infra/k8s : Argo CD détecte
+// le commit et synchronise le cluster (GitOps).
+
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+        buildDiscarder(logRotator(numToKeepStr: '20'))
+        timeout(time: 45, unit: 'MINUTES')
+    }
+
+    triggers {
+        githubPush()
+    }
+
+    environment {
+        REGISTRY            = "${env.REGISTRY ?: 'registry.local:5000'}"
+        IMAGE_TAG           = "${env.BUILD_NUMBER}"
+        REGISTRY_CREDENTIALS = 'souk-registry'
+        GIT_CREDENTIALS      = 'souk-git'
+        SERVICES             = 'auth-users marche catalogue commandes stock-ventes'
+    }
+
+    stages {
+        stage('Start dependencies') {
+            steps {
+                sh 'docker compose up -d --build mysql rabbitmq'
+                sh 'docker compose run --rm --no-deps liquibase'
+            }
+        }
+
+        stage('Test Microservices') {
+            steps {
+                script {
+                    for (service in env.SERVICES.split(' ')) {
+                        sh "docker compose build ${service}"
+                        sh "docker compose run --rm -T --no-deps ${service} php artisan test"
+                    }
+                }
+            }
+        }
+
+        stage('Build Frontend') {
+            steps {
+                dir('frontend') {
+                    sh 'npm ci --no-audit --no-fund'
+                    sh 'npm run build'
+                }
+            }
+        }
+
+        stage('Validate Liquibase') {
+            steps {
+                sh '''
+                    docker compose run --rm --no-deps --entrypoint bash liquibase -c '
+                        set -euo pipefail
+                        for db in utilisateurs_db marche_db catalogue_db commandes_db stock_ventes_db; do
+                            echo "==> Validation de ${db}"
+                            liquibase \
+                                --url="jdbc:mariadb://mysql:3306/${db}" \
+                                --username="${DB_USERNAME}" \
+                                --password="${DB_PASSWORD}" \
+                                --search-path=/liquibase/changelog \
+                                --changelog-file="master-${db}.xml" \
+                                validate
+                        done
+                    '
+                '''
+            }
+        }
+
+        stage('Build & Push Images') {
+            when { branch 'main' }
+            steps {
+                script {
+                    withCredentials([usernamePassword(
+                        credentialsId: env.REGISTRY_CREDENTIALS,
+                        usernameVariable: 'REGISTRY_USER',
+                        passwordVariable: 'REGISTRY_PASSWORD'
+                    )]) {
+                        sh 'echo "$REGISTRY_PASSWORD" | docker login "$REGISTRY" -u "$REGISTRY_USER" --password-stdin'
+
+                        for (service in env.SERVICES.split(' ')) {
+                            sh "docker build -f docker/php/Dockerfile -t ${env.REGISTRY}/souk/${service}:${env.IMAGE_TAG} services/${service}"
+                        }
+
+                        sh "docker build -t ${env.REGISTRY}/souk/frontend:${env.IMAGE_TAG} frontend"
+                        sh "docker build -f infra/liquibase/Dockerfile -t ${env.REGISTRY}/souk/liquibase:${env.IMAGE_TAG} ."
+
+                        for (service in env.SERVICES.split(' ')) {
+                            sh "docker push ${env.REGISTRY}/souk/${service}:${env.IMAGE_TAG}"
+                        }
+
+                        sh "docker push ${env.REGISTRY}/souk/frontend:${env.IMAGE_TAG}"
+                        sh "docker push ${env.REGISTRY}/souk/liquibase:${env.IMAGE_TAG}"
+
+                        // GitOps : Argo CD surveille infra/k8s.
+                        withCredentials([usernamePassword(
+                            credentialsId: env.GIT_CREDENTIALS,
+                            usernameVariable: 'GIT_USER',
+                            passwordVariable: 'GIT_TOKEN'
+                        )]) {
+                            sh """
+                                git config user.name "souk-ci"
+                                git config user.email "ci@souk.local"
+
+                                for f in infra/k8s/auth-users.yaml infra/k8s/marche.yaml infra/k8s/catalogue.yaml infra/k8s/commandes.yaml infra/k8s/stock-ventes.yaml; do
+                                    sed -i -E "s#image: .*souk/(auth-users|marche|catalogue|commandes|stock-ventes):.*#image: ${env.REGISTRY}/souk/\\1:${env.IMAGE_TAG}#" "\$f"
+                                done
+                                sed -i -E "s#image: .*souk/frontend:.*#image: ${env.REGISTRY}/souk/frontend:${env.IMAGE_TAG}#" infra/k8s/frontend.yaml
+                                sed -i -E "s#image: .*souk/liquibase:.*#image: ${env.REGISTRY}/souk/liquibase:${env.IMAGE_TAG}#" infra/k8s/liquibase-job.yaml
+
+                                git add infra/k8s
+                                git diff --cached --quiet && echo "Aucun changement de tag." && exit 0
+                                git commit -m "chore(gitops): images ${env.IMAGE_TAG}"
+                                git push https://\${GIT_USER}:\${GIT_TOKEN}@github.com/souk/platform.git HEAD:main
+                            """
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            sh 'docker compose down -v --remove-orphans || true'
+        }
+        success {
+            echo "Pipeline ${env.BUILD_NUMBER} terminé : images ${env.IMAGE_TAG} poussées dans ${env.REGISTRY}."
+        }
+        failure {
+            echo "Pipeline ${env.BUILD_NUMBER} en échec. Consulter les logs des stages."
+        }
+    }
+}

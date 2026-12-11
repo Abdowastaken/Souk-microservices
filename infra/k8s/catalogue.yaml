@@ -1,0 +1,121 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalogue
+  namespace: souk
+  labels:
+    app: catalogue
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: catalogue
+  template:
+    metadata:
+      labels:
+        app: catalogue
+    spec:
+      containers:
+        - name: catalogue
+          image: souk/catalogue:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: souk-config
+            - secretRef:
+                name: souk-secrets
+          env:
+            - name: APP_NAME
+              value: SOUK - Catalogue
+            - name: APP_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: souk-secrets
+                  key: APP_KEY_CATALOGUE
+            - name: DB_DATABASE
+              value: catalogue_db
+            - name: SERVICE_NAME
+              value: catalogue
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalogue
+  namespace: souk
+spec:
+  selector:
+    app: catalogue
+  ports:
+    - port: 8000
+      targetPort: 8000
+---
+# Consommateur RabbitMQ (fournisseur.suspendu / fournisseur.reactive).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalogue-worker
+  namespace: souk
+  labels:
+    app: catalogue-worker
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: catalogue-worker
+  template:
+    metadata:
+      labels:
+        app: catalogue-worker
+    spec:
+      containers:
+        - name: catalogue-worker
+          image: souk/catalogue:latest
+          imagePullPolicy: IfNotPresent
+          command: ["php", "artisan", "rabbitmq:consommer"]
+          envFrom:
+            - configMapRef:
+                name: souk-config
+            - secretRef:
+                name: souk-secrets
+          env:
+            - name: APP_NAME
+              value: SOUK - Catalogue (consommateur)
+            - name: APP_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: souk-secrets
+                  key: APP_KEY_CATALOGUE
+            - name: DB_DATABASE
+              value: catalogue_db
+            - name: SERVICE_NAME
+              value: catalogue
+          resources:
+            requests:
+              cpu: 50m
+              memory: 192Mi
+            limits:
+              memory: 512Mi

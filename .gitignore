@@ -1,0 +1,36 @@
+# Dépendances et artefacts locaux
+node_modules/
+vendor/
+dist/
+build/
+.cache/
+
+# Environnements (les .env.example sont versionnés)
+.env
+.env.local
+.env.*.local
+services/*/.env
+frontend/.env
+
+# Outils / IDE
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.log
+
+# Laravel
+services/*/storage/logs/*.log
+services/*/storage/framework/cache/data/*
+services/*/storage/framework/sessions/*
+services/*/storage/framework/views/*
+services/*/bootstrap/cache/*.php
+services/*/public/build/
+services/*/public/hot
+services/*/.phpunit.cache/
+services/*/.phpunit.result.cache
+services/*/storage/app/metriques.json
+
+# Vite
+frontend/.vite/
+frontend/dist/

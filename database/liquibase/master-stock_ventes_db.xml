@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <include file="changelogs/stock_ventes_db/001-stocks.sql" relativeToChangelogFile="true"/>
+    <include file="changelogs/stock_ventes_db/002-ventes.sql" relativeToChangelogFile="true"/>
+    <include file="changelogs/stock_ventes_db/003-lignes-vente.sql" relativeToChangelogFile="true"/>
+    <include file="changelogs/stock_ventes_db/004-mouvements-stock.sql" relativeToChangelogFile="true"/>
+    <include file="changelogs/stock_ventes_db/005-evenements-traites.sql" relativeToChangelogFile="true"/>
+
+</databaseChangeLog>

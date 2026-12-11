@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <include file="changelogs/catalogue_db/001-produits.sql" relativeToChangelogFile="true"/>
+    <include file="changelogs/catalogue_db/002-offres.sql" relativeToChangelogFile="true"/>
+    <include file="changelogs/catalogue_db/003-reservations.sql" relativeToChangelogFile="true"/>
+    <include file="changelogs/catalogue_db/004-fournisseurs-bloques.sql" relativeToChangelogFile="true"/>
+    <include file="changelogs/catalogue_db/005-evenements-traites.sql" relativeToChangelogFile="true"/>
+
+</databaseChangeLog>

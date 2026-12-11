@@ -1,0 +1,436 @@
+name: souk
+
+# ---------------------------------------------------------------------------
+# Environnement commun aux 5 services Laravel.
+# Aucun fichier .env n'est nécessaire dans les conteneurs : tout passe par ici.
+# ---------------------------------------------------------------------------
+x-laravel-environment: &laravel-environment
+  APP_ENV: ${APP_ENV:-local}
+  APP_DEBUG: ${APP_DEBUG:-true}
+  APP_TIMEZONE: ${APP_TIMEZONE:-Africa/Casablanca}
+  APP_LOCALE: fr
+  APP_FALLBACK_LOCALE: fr
+  APP_FAKER_LOCALE: fr_FR
+  APP_URL: http://localhost:${GATEWAY_PORT:-8080}
+  LOG_CHANNEL: stderr
+  LOG_LEVEL: debug
+  DB_CONNECTION: mysql
+  DB_HOST: mysql
+  DB_PORT: 3306
+  DB_USERNAME: ${DB_USERNAME:-souk}
+  DB_PASSWORD: ${DB_PASSWORD:-souk_secret}
+  CACHE_STORE: file
+  SESSION_DRIVER: file
+  QUEUE_CONNECTION: sync
+  BROADCAST_CONNECTION: log
+  FILESYSTEM_DISK: local
+  RABBITMQ_HOST: rabbitmq
+  RABBITMQ_PORT: 5672
+  RABBITMQ_USER: ${RABBITMQ_USER:-souk}
+  RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-souk_secret}
+  RABBITMQ_VHOST: ${RABBITMQ_VHOST:-/}
+  SERVICE_TOKEN: ${SERVICE_TOKEN:-change-me-in-production}
+  # JWT partagé : un jeton émis par auth-users est vérifiable par les 5 services.
+  JWT_SECRET: ${JWT_SECRET:-change-me-jwt-secret}
+  JWT_TTL: ${JWT_TTL:-120}
+  JWT_ALGO: HS256
+  PHP_CLI_SERVER_WORKERS: 4
+
+x-laravel-dependencies: &laravel-dependencies
+  mysql:
+    condition: service_healthy
+  rabbitmq:
+    condition: service_healthy
+  liquibase:
+    condition: service_completed_successfully
+
+x-laravel-healthcheck: &laravel-healthcheck
+  test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+  interval: 10s
+  timeout: 5s
+  retries: 12
+  start_period: 20s
+
+services:
+  # -------------------------------------------------------------------------
+  # MySQL 8.0 — 5 bases isolées, créées par database/init/01-databases.sql
+  # -------------------------------------------------------------------------
+  mysql:
+    image: mysql:8.0
+    container_name: souk-mysql
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+00:00
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_secret}
+      TZ: UTC
+    ports:
+      - "${MYSQL_PORT:-3307}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    networks:
+      - souk
+
+  # -------------------------------------------------------------------------
+  # Liquibase — conteneur d'initialisation : applique les 5 changelogs au démarrage
+  # -------------------------------------------------------------------------
+  liquibase:
+    image: liquibase/liquibase:4.31
+    container_name: souk-liquibase
+    restart: "no"
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        set -euo pipefail
+        for db in utilisateurs_db marche_db catalogue_db commandes_db stock_ventes_db; do
+          echo "==> Liquibase : application du changelog de $${db}"
+          liquibase \
+            --url="jdbc:mariadb://mysql:3306/$${db}" \
+            --username="$${DB_USERNAME}" \
+            --password="$${DB_PASSWORD}" \
+            --search-path=/liquibase/changelog \
+            --changelog-file="master-$${db}.xml" \
+            --log-level=INFO \
+            update
+        done
+        echo "==> Les 5 schémas sont à jour."
+    environment:
+      DB_USERNAME: ${DB_USERNAME:-souk}
+      DB_PASSWORD: ${DB_PASSWORD:-souk_secret}
+    volumes:
+      - ./database/liquibase:/liquibase/changelog:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - souk
+
+  # -------------------------------------------------------------------------
+  # RabbitMQ + interface de management
+  # -------------------------------------------------------------------------
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: souk-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-souk}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-souk_secret}
+      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-/}
+    # Le plugin Prometheus (endpoint interne :15692) n'est pas active par defaut.
+    command: ["sh", "-c", "rabbitmq-plugins enable --offline rabbitmq_prometheus && exec rabbitmq-server"]
+    ports:
+      - "${RABBITMQ_PORT:-5672}:5672"
+      - "${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+      - "${RABBITMQ_PROMETHEUS_PORT:-15692}:15692"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+      - ./infra/monitoring/rabbitmq.conf:/etc/rabbitmq/conf.d/10-prometheus.conf:ro
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    networks:
+      - souk
+
+  # -------------------------------------------------------------------------
+  # Microservice auth-users — utilisateurs_db — /api/auth/*
+  # -------------------------------------------------------------------------
+  auth-users:
+    build:
+      context: ./services/auth-users
+      dockerfile: ../../docker/php/Dockerfile
+    image: souk/auth-users:local
+    container_name: souk-auth-users
+    restart: unless-stopped
+    environment:
+      <<: *laravel-environment
+      APP_NAME: SOUK - Authentification et Utilisateurs
+      APP_KEY: ${APP_KEY_AUTH_USERS}
+      DB_DATABASE: utilisateurs_db
+      SERVICE_NAME: auth-users
+    ports:
+      - "${AUTH_USERS_PORT:-8001}:8000"
+    depends_on: *laravel-dependencies
+    healthcheck: *laravel-healthcheck
+    networks:
+      - souk
+
+  # -------------------------------------------------------------------------
+  # Microservice marche — marche_db — /api/marche/*
+  # -------------------------------------------------------------------------
+  marche:
+    build:
+      context: ./services/marche
+      dockerfile: ../../docker/php/Dockerfile
+    image: souk/marche:local
+    container_name: souk-marche
+    restart: unless-stopped
+    environment:
+      <<: *laravel-environment
+      APP_NAME: SOUK - Marches
+      APP_KEY: ${APP_KEY_MARCHE}
+      DB_DATABASE: marche_db
+      SERVICE_NAME: marche
+    ports:
+      - "${MARCHE_PORT:-8002}:8000"
+    depends_on: *laravel-dependencies
+    healthcheck: *laravel-healthcheck
+    networks:
+      - souk
+
+  # -------------------------------------------------------------------------
+  # Microservice catalogue — catalogue_db — /api/catalogue/*
+  # -------------------------------------------------------------------------
+  catalogue:
+    build:
+      context: ./services/catalogue
+      dockerfile: ../../docker/php/Dockerfile
+    image: souk/catalogue:local
+    container_name: souk-catalogue
+    restart: unless-stopped
+    environment:
+      <<: *laravel-environment
+      APP_NAME: SOUK - Catalogue
+      APP_KEY: ${APP_KEY_CATALOGUE}
+      DB_DATABASE: catalogue_db
+      SERVICE_NAME: catalogue
+    ports:
+      - "${CATALOGUE_PORT:-8003}:8000"
+    depends_on: *laravel-dependencies
+    healthcheck: *laravel-healthcheck
+    networks:
+      - souk
+
+  # -------------------------------------------------------------------------
+  # Consommateur RabbitMQ de catalogue — même image, commande dédiée
+  # -------------------------------------------------------------------------
+  catalogue-worker:
+    build:
+      context: ./services/catalogue
+      dockerfile: ../../docker/php/Dockerfile
+    image: souk/catalogue:local
+    container_name: souk-catalogue-worker
+    restart: unless-stopped
+    command: ["php", "artisan", "rabbitmq:consommer"]
+    environment:
+      <<: *laravel-environment
+      APP_NAME: SOUK - Catalogue (consommateur)
+      APP_KEY: ${APP_KEY_CATALOGUE}
+      DB_DATABASE: catalogue_db
+      SERVICE_NAME: catalogue
+    depends_on: *laravel-dependencies
+    networks:
+      - souk
+
+  # -------------------------------------------------------------------------
+  # Microservice commandes — commandes_db — /api/commandes/*
+  # -------------------------------------------------------------------------
+  commandes:
+    build:
+      context: ./services/commandes
+      dockerfile: ../../docker/php/Dockerfile
+    image: souk/commandes:local
+    container_name: souk-commandes
+    restart: unless-stopped
+    environment:
+      <<: *laravel-environment
+      APP_NAME: SOUK - Commandes
+      APP_KEY: ${APP_KEY_COMMANDES}
+      DB_DATABASE: commandes_db
+      SERVICE_NAME: commandes
+    ports:
+      - "${COMMANDES_PORT:-8004}:8000"
+    depends_on: *laravel-dependencies
+    healthcheck: *laravel-healthcheck
+    networks:
+      - souk
+
+  # -------------------------------------------------------------------------
+  # Microservice stock-ventes — stock_ventes_db — /api/stock/*
+  # -------------------------------------------------------------------------
+  stock-ventes:
+    build:
+      context: ./services/stock-ventes
+      dockerfile: ../../docker/php/Dockerfile
+    image: souk/stock-ventes:local
+    container_name: souk-stock-ventes
+    restart: unless-stopped
+    environment:
+      <<: *laravel-environment
+      APP_NAME: SOUK - Stock et Ventes
+      APP_KEY: ${APP_KEY_STOCK_VENTES}
+      DB_DATABASE: stock_ventes_db
+      SERVICE_NAME: stock-ventes
+    ports:
+      - "${STOCK_VENTES_PORT:-8005}:8000"
+    depends_on: *laravel-dependencies
+    healthcheck: *laravel-healthcheck
+    networks:
+      - souk
+
+  # -------------------------------------------------------------------------
+  # Consommateur RabbitMQ de stock-ventes - même image, commande dédiée
+  # -------------------------------------------------------------------------
+  stock-ventes-worker:
+    build:
+      context: ./services/stock-ventes
+      dockerfile: ../../docker/php/Dockerfile
+    image: souk/stock-ventes:local
+    container_name: souk-stock-ventes-worker
+    restart: unless-stopped
+    command: ["php", "artisan", "rabbitmq:consommer"]
+    environment:
+      <<: *laravel-environment
+      APP_NAME: SOUK - Stock et Ventes (consommateur)
+      APP_KEY: ${APP_KEY_STOCK_VENTES}
+      DB_DATABASE: stock_ventes_db
+      SERVICE_NAME: stock-ventes
+    depends_on: *laravel-dependencies
+    networks:
+      - souk
+
+  # -------------------------------------------------------------------------
+  # Observabilité — Prometheus, Grafana et exporters légers
+  # -------------------------------------------------------------------------
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: souk-prometheus
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --web.enable-lifecycle
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+    volumes:
+      - ./infra/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    networks:
+      - souk
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    container_name: souk-grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-souk}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/souk-overview.json
+    ports:
+      - "${GRAFANA_PORT:-3000}:3000"
+    volumes:
+      - ./infra/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    networks:
+      - souk
+
+  mysqld-exporter:
+    image: prom/mysqld-exporter:v0.15.1
+    container_name: souk-mysqld-exporter
+    restart: unless-stopped
+    command:
+      - --mysqld.address=mysql:3306
+      - --mysqld.username=${DB_USERNAME:-souk}
+    environment:
+      MYSQLD_EXPORTER_PASSWORD: ${DB_PASSWORD:-souk_secret}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - souk
+
+  nginx-exporter:
+    image: nginx/nginx-prometheus-exporter:1.1.0
+    container_name: souk-nginx-exporter
+    restart: unless-stopped
+    command: ["-nginx.scrape-uri=http://gateway/nginx_status"]
+    depends_on:
+      gateway:
+        condition: service_healthy
+    networks:
+      - souk
+
+  # -------------------------------------------------------------------------
+  # Frontend React (Vite dev server, HMR sur le port 5173)
+  # -------------------------------------------------------------------------
+  frontend:
+    image: node:22-alpine
+    container_name: souk-frontend
+    restart: unless-stopped
+    working_dir: /app
+    environment:
+      VITE_API_URL: /api
+    ports:
+      - "${FRONTEND_PORT:-5173}:5173"
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
+    command: sh -c "npm install --no-audit --no-fund && npm run dev -- --host 0.0.0.0 --port 5173"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:5173 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+    networks:
+      - souk
+
+  # -------------------------------------------------------------------------
+  # API Gateway Nginx — seul point d'entrée public (http://localhost:8080)
+  # -------------------------------------------------------------------------
+  gateway:
+    image: nginx:1.27-alpine
+    container_name: souk-gateway
+    restart: unless-stopped
+    ports:
+      - "${GATEWAY_PORT:-8080}:80"
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      auth-users:
+        condition: service_started
+      marche:
+        condition: service_started
+      catalogue:
+        condition: service_started
+      commandes:
+        condition: service_started
+      stock-ventes:
+        condition: service_started
+      frontend:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/healthz || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    networks:
+      - souk
+
+volumes:
+  mysql_data:
+  rabbitmq_data:
+  frontend_node_modules:
+  prometheus_data:
+  grafana_data:
+
+networks:
+  souk:
+    driver: bridge

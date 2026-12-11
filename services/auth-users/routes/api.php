@@ -1,0 +1,56 @@
+<?php
+
+use App\Http\Controllers\AdminFournisseurController;
+use App\Http\Controllers\AdminUtilisateurController;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\HealthController;
+use App\Http\Controllers\MotDePasseController;
+use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| API auth-users — base utilisateurs_db
+|--------------------------------------------------------------------------
+|
+| La gateway Nginx expose ce routeur sous le préfixe /api/auth.
+|
+| Authentification : JWT stateless (php-open-source-saver/jwt-auth), claims
+| sub / role / marche_id / statut. Toutes les routes métier exigent un jeton,
+| sauf l'inscription, la connexion et la réinitialisation de mot de passe.
+|
+*/
+
+Route::prefix('auth')->group(function () {
+    Route::get('health', HealthController::class)->name('auth.health');
+
+    // Public : création de compte, connexion, mot de passe oublié.
+    Route::post('inscription', [AuthController::class, 'inscription'])->name('auth.inscription');
+    Route::post('connexion', [AuthController::class, 'connexion'])->name('auth.connexion');
+    Route::post('mot-de-passe/oubli', [MotDePasseController::class, 'oublier'])->name('auth.mot_de_passe.oubli');
+    Route::post('mot-de-passe/reinitialiser', [MotDePasseController::class, 'reinitialiser'])
+        ->name('auth.mot_de_passe.reinitialiser');
+
+    // Authentifié.
+    Route::middleware('jwt')->group(function () {
+        Route::get('moi', [AuthController::class, 'moi'])->name('auth.moi');
+        Route::post('deconnexion', [AuthController::class, 'deconnexion'])->name('auth.deconnexion');
+    });
+
+    // Administration.
+    Route::middleware(['jwt', 'role:admin'])->prefix('admin')->group(function () {
+        Route::get('fournisseurs', [AdminFournisseurController::class, 'index'])->name('admin.fournisseurs.index');
+        Route::post('fournisseurs/{fournisseur}/valider', [AdminFournisseurController::class, 'valider'])
+            ->name('admin.fournisseurs.valider');
+        Route::post('fournisseurs/{fournisseur}/refuser', [AdminFournisseurController::class, 'refuser'])
+            ->name('admin.fournisseurs.refuser');
+
+        Route::get('utilisateurs', [AdminUtilisateurController::class, 'index'])->name('admin.utilisateurs.index');
+        Route::post('utilisateurs/{utilisateur}/suspendre', [AdminUtilisateurController::class, 'suspendre'])
+            ->name('admin.utilisateurs.suspendre');
+        Route::post('utilisateurs/{utilisateur}/reactiver', [AdminUtilisateurController::class, 'reactiver'])
+            ->name('admin.utilisateurs.reactiver');
+
+        Route::post('responsables', [AdminUtilisateurController::class, 'creerResponsable'])
+            ->name('admin.responsables.creer');
+    });
+});

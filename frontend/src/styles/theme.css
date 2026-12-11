@@ -1,0 +1,62 @@
+/*
+ * Tokens de design SOUK.
+ * Toute la palette et la typographie passent par ce fichier : restyler
+ * l'application ne demande pas de toucher aux composants un par un.
+ */
+@theme {
+  --font-sans:
+    'Inter', 'Segoe UI', 'Helvetica Neue', system-ui, -apple-system, sans-serif;
+
+  /* Vert marché */
+  --color-souk-50: #f2f9f3;
+  --color-souk-100: #e1f1e5;
+  --color-souk-200: #c3e3cb;
+  --color-souk-300: #96cda6;
+  --color-souk-400: #63b07c;
+  --color-souk-500: #3f915c;
+  --color-souk-600: #2e7448;
+  --color-souk-700: #265d3b;
+  --color-souk-800: #204a31;
+  --color-souk-900: #1b3d29;
+
+  /* Terre / récolte */
+  --color-terre-50: #fdf8ed;
+  --color-terre-100: #f9ecd0;
+  --color-terre-200: #f2d79c;
+  --color-terre-300: #e9bb66;
+  --color-terre-400: #e2a041;
+  --color-terre-500: #d9832a;
+  --color-terre-600: #bf6420;
+  --color-terre-700: #9e491e;
+  --color-terre-800: #813b1e;
+  --color-terre-900: #6b321c;
+
+  /* Encre */
+  --color-encre-50: #f7f8f6;
+  --color-encre-100: #eceee9;
+  --color-encre-200: #d8dcd3;
+  --color-encre-300: #b6bdae;
+  --color-encre-400: #8d9884;
+  --color-encre-500: #6d7a64;
+  --color-encre-600: #55604e;
+  --color-encre-700: #454e3f;
+  --color-encre-800: #394036;
+  --color-encre-900: #2f352d;
+
+  --shadow-carte: 0 1px 2px rgb(27 61 41 / 0.04), 0 12px 32px -12px rgb(27 61 41 / 0.16);
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-souk-50 text-encre-800 antialiased;
+  }
+
+  ::selection {
+    @apply bg-souk-200 text-souk-900;
+  }
+}
