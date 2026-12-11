@@ -5,8 +5,8 @@ frontend React (Vite + TypeScript + Tailwind), RabbitMQ, gateway Nginx, schéma 
 par Liquibase. Observabilité Prometheus/Grafana, CI Jenkins et déploiement GitOps
 Kubernetes/Argo CD.
 
-**Toute la documentation d'architecture et les conventions sont dans [`AGENTS.md`](./AGENTS.md).**
-Le schéma de référence est [`bd.sql`](./bd.sql).
+**Toute la documentation d'architecture et les conventions sont dans `AGENTS.md` (racine du
+dépôt local, non versionné).** Le schéma de référence est [`bd.sql`](../bd.sql).
 
 ## Démarrage rapide (Windows)
 

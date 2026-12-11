@@ -34,3 +34,6 @@ services/*/storage/app/metriques.json
 # Vite
 frontend/.vite/
 frontend/dist/
+
+# Instructions locales pour les agents (non versionnées)
+AGENTS.md
