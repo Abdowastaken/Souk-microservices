@@ -20,7 +20,7 @@ export function MarchandPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-semibold text-encre-900">Espace marchand</h1>
+        <h1 className="text-3xl font-bold text-souk-900">Espace marchand</h1>
         <p className="mt-1 text-sm text-encre-600">
           Commander auprès des fournisseurs, suivre les livraisons, encaisser
           au détail et piloter le stock de la boutique.

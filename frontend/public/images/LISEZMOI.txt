@@ -1,0 +1,7 @@
+Photos réelles utilisées par la landing et l'écran de connexion :
+hero, auth, tomates, carottes, salades, brocolis (.jpg, optimisées).
+
+Source : dépôt GitHub jscastanos/veggies (licence MIT du dépôt). Les images proviennent
+du web : à créditer dans le rapport ("Photos : jscastanos/veggies, GitHub").
+Pour une version commerciale, les remplacer par des photos libres (Unsplash, Pexels) de
+mêmes noms. Si un fichier manque, une illustration SVG s'affiche à la place.

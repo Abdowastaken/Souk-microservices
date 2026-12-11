@@ -2,7 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from './components/AppLayout';
 import { RouteProtegee } from './components/ProtectedRoute';
 import { AuthProvider } from './context/AuthContext';
-import { AccueilRedirect } from './pages/AccueilRedirect';
+import { LandingPage } from './pages/public/LandingPage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { AdminPage } from './pages/admin/AdminPage';
@@ -21,7 +21,7 @@ export default function App() {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
-          <Route path="/" element={<AccueilRedirect />} />
+          <Route path="/" element={<LandingPage />} />
 
           <Route
             element={

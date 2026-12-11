@@ -1,0 +1,74 @@
+/*
+ * Tokens de design SOUK — direction « marché du matin » :
+ * vert feuille profond, crème de papier kraft, touches tomate et orange.
+ * Toute la palette passe par ce fichier : les écrans héritent du style.
+ */
+@theme {
+  --font-sans: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+
+  --color-souk-50: #f3f8ec;
+  --color-souk-100: #e4f0d4;
+  --color-souk-200: #c9e1a9;
+  --color-souk-300: #a5cf78;
+  --color-souk-400: #7fb64d;
+  --color-souk-500: #5f9a33;
+  --color-souk-600: #487d26;
+  --color-souk-700: #386221;
+  --color-souk-800: #2c4d1e;
+  --color-souk-900: #1d3414;
+
+  --color-terre-50: #fff6ee;
+  --color-terre-100: #ffe8d2;
+  --color-terre-200: #ffcfa3;
+  --color-terre-300: #ffb06b;
+  --color-terre-400: #ff8f3a;
+  --color-terre-500: #f2711a;
+  --color-terre-600: #d9540f;
+  --color-terre-700: #b43d0f;
+  --color-terre-800: #8f3114;
+  --color-terre-900: #752a14;
+
+  --color-tomate-500: #e63b2e;
+  --color-tomate-600: #c82b21;
+
+  --color-creme: #fbf7ee;
+  --color-kraft: #f3ecdb;
+
+  --color-encre-50: #f8f6f0;
+  --color-encre-100: #efebe0;
+  --color-encre-200: #ddd7c8;
+  --color-encre-300: #bfb8a5;
+  --color-encre-400: #968f7c;
+  --color-encre-500: #756f5e;
+  --color-encre-600: #5a5546;
+  --color-encre-700: #44402f;
+  --color-encre-800: #302d22;
+  --color-encre-900: #1f1d15;
+
+  --radius-lg: 0.85rem;
+  --radius-xl: 1.25rem;
+
+  --shadow-carte: 0 1px 2px rgb(29 52 20 / 0.05), 0 18px 40px -18px rgb(29 52 20 / 0.25);
+  --shadow-sm: 0 1px 2px rgb(29 52 20 / 0.06), 0 6px 16px -10px rgb(29 52 20 / 0.18);
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-creme text-encre-800 antialiased;
+    background-image: radial-gradient(rgb(95 154 51 / 0.07) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+  h1, h2 { font-family: var(--font-display); letter-spacing: -0.01em; }
+  ::selection { @apply bg-souk-200 text-souk-900; }
+}
+
+@keyframes flotter { 0%,100% { transform: translateY(0) rotate(var(--r,0deg)); } 50% { transform: translateY(-10px) rotate(var(--r,0deg)); } }
+@keyframes monter { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+.flotte { animation: flotter 6s ease-in-out infinite; }
+.monte { animation: monter .7s cubic-bezier(.2,.7,.2,1) both; }
+@media (prefers-reduced-motion: reduce) { .flotte, .monte { animation: none; } }

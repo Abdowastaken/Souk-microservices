@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { AuthShell } from '../components/AuthShell';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { messageErreur } from '../api/client';
@@ -103,9 +104,9 @@ export function RegisterPage() {
 
   if (inscrit) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-souk-50 px-4 py-10">
-        <div className="w-full max-w-md rounded-xl border border-encre-200 bg-white p-6 shadow-sm">
-          <h1 className="text-lg font-semibold text-encre-900">
+      <AuthShell>
+        <div className="rounded-xl border border-encre-200/80 bg-white p-6 shadow-carte">
+          <h1 className="text-2xl font-bold text-souk-900">
             Compte créé
           </h1>
           <p className="mt-2 text-sm text-encre-600">
@@ -120,18 +121,18 @@ export function RegisterPage() {
             Aller à la connexion
           </Link>
         </div>
-      </div>
+      </AuthShell>
     );
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-souk-50 px-4 py-10">
+    <AuthShell large>
       <form
         onSubmit={(evenement) => void soumettre(evenement)}
-        className="w-full max-w-2xl space-y-4 rounded-xl border border-encre-200 bg-white p-6 shadow-sm"
+        className="space-y-4 rounded-xl border border-encre-200/80 bg-white p-6 shadow-carte"
       >
         <div>
-          <h1 className="text-lg font-semibold text-encre-900">
+          <h1 className="text-2xl font-bold text-souk-900">
             Créer un compte
           </h1>
           <p className="mt-1 text-sm text-encre-600">
@@ -314,6 +315,6 @@ export function RegisterPage() {
         </p>
 
       </form>
-    </div>
+    </AuthShell>
   );
 }
