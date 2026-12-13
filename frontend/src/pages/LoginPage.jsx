@@ -61,7 +61,7 @@ export function LoginPage() {
             value={identifiant}
             onChange={(evenement) => setIdentifiant(evenement.target.value)}
             className={classesChamp}
-            placeholder="0600000001 ou nom@souk.ma"
+            placeholder="06XXXXXXXX ou nom@souk.ma"
           />
         </Champ>
 
@@ -87,11 +87,6 @@ export function LoginPage() {
           </Link>
         </p>
       </form>
-
-      <p className="mt-4 text-center text-xs text-encre-500">
-        Comptes de démonstration :{' '}
-        <span className="rounded bg-kraft px-1.5 py-0.5 font-mono">0600000001 / MotDePasse123!</span>
-      </p>
     </AuthShell>
   );
 }

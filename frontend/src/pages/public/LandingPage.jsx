@@ -60,7 +60,6 @@ export function LandingPage() {
           <a href="#catalogue" className="hover:text-souk-700">Catalogue</a>
           <a href="#acteurs" className="hover:text-souk-700">Acteurs</a>
           <a href="#livraison" className="hover:text-souk-700">Livraison</a>
-          <a href="#contact" className="hover:text-souk-700">Contact</a>
         </nav>
         <div className="flex items-center gap-2">
           <Link to="/login" className="px-3 py-2 text-sm font-semibold text-souk-800 hover:underline">Connexion</Link>
@@ -240,22 +239,16 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* Contact */}
-      <footer id="contact" className="bg-kraft/60 py-14">
-        <div className="mx-auto grid max-w-7xl gap-10 px-4 sm:px-6 md:grid-cols-3">
+      <footer className="bg-kraft/60 py-14">
+        <div className="mx-auto grid max-w-7xl gap-10 px-4 sm:px-6 md:grid-cols-2">
           <div>
             <Logo />
-            <p className="mt-3 max-w-xs text-sm text-encre-600">Plateforme de vente en gros de fruits et légumes — projet académique.</p>
+            <p className="mt-3 max-w-xs text-sm text-encre-600">Plateforme de vente en gros de fruits et légumes.</p>
           </div>
           <div className="text-sm text-encre-600">
             <p className="font-bold text-souk-900">Accès</p>
             <p className="mt-2"><Link to="/login" className="hover:underline">Connexion</Link></p>
             <p><Link to="/register" className="hover:underline">Créer un compte</Link></p>
-          </div>
-          <div className="text-sm text-encre-600">
-            <p className="font-bold text-souk-900">Contact</p>
-            <p className="mt-2">contact@souk.ma</p>
-            <p>Fès, Maroc</p>
           </div>
         </div>
       </footer>
