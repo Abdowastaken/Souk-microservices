@@ -51,8 +51,11 @@ const STATUTS_PAYABLES: StatutCommande[] = [
   'litige',
 ];
 
-const STATUTS_ANNULABLES: StatutCommande[] = [
-  'en_attente',
+// Le marchand n'annule librement qu'avant acceptation : ensuite, seul le
+// fournisseur peut annuler (le service commandes répond 409 sinon).
+const STATUTS_ANNULABLES: StatutCommande[] = ['en_attente'];
+
+const STATUTS_ANNULABLES_PAR_FOURNISSEUR: StatutCommande[] = [
   'acceptee',
   'en_preparation',
 ];
@@ -617,13 +620,14 @@ export function CommandesSection() {
                 >
                   Annuler la commande
                 </button>
-                {detail.statut !== 'en_attente' ? (
-                  <span className="text-xs text-encre-500">
-                    Après acceptation, l’annulation doit être approuvée par le
-                    fournisseur.
-                  </span>
-                ) : null}
               </div>
+            ) : null}
+
+            {STATUTS_ANNULABLES_PAR_FOURNISSEUR.includes(detail.statut) ? (
+              <p className="text-xs text-encre-500">
+                Commande acceptée : seul le fournisseur peut désormais
+                l’annuler. Contactez-le pour en faire la demande.
+              </p>
             ) : null}
           </div>
         </Carte>

@@ -14,7 +14,7 @@ class BoutiqueResource extends JsonResource
             'marche_id' => (string) $this->marche_id,
             'numero' => $this->numero,
             'nom_commerce' => $this->nom_commerce,
-            'marchand_id' => $this->marchand_id,
+            'marchand_id' => $this->marchand_id === null ? null : (string) $this->marchand_id,
             'loyer_mensuel' => $this->loyer_mensuel,
             'statut' => $this->statut,
             'cree_le' => $this->created_at?->toIso8601String(),

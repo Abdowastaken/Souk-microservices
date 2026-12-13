@@ -52,6 +52,26 @@ class MarcheTest extends TestCase
             ->assertJsonPath('marche.statut', 'actif');
     }
 
+    public function test_la_liste_publique_n_expose_que_les_marches_actifs(): void
+    {
+        $actif = $this->creerMarche('Marché public actif');
+        $inactif = Marche::create([
+            'nom' => 'Marché public inactif',
+            'ville' => 'Fès',
+            'statut' => 'inactif',
+        ]);
+
+        $reponse = $this->getJson('/api/marche/marches/publics')->assertOk();
+
+        $ids = collect($reponse->json('marches'))->pluck('id');
+
+        $this->assertContains((string) $actif->id, $ids);
+        $this->assertNotContains((string) $inactif->id, $ids);
+
+        $premier = $reponse->json('marches.0');
+        $this->assertSame(['id', 'nom', 'ville'], array_keys($premier));
+    }
+
     public function test_un_responsable_modifie_les_regles_de_son_marche(): void
     {
         $marche = $this->creerMarche();

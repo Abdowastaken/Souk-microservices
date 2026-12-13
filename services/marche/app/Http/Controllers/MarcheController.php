@@ -30,6 +30,26 @@ class MarcheController extends Controller
         ]);
     }
 
+    /**
+     * Liste publique minimale : uniquement les marchés actifs, sans le
+     * responsable ni les règles internes.
+     */
+    public function publics(): JsonResponse
+    {
+        $marches = Marche::query()
+            ->where('statut', 'actif')
+            ->orderBy('nom')
+            ->get(['id', 'nom', 'ville']);
+
+        return response()->json([
+            'marches' => $marches->map(fn (Marche $marche) => [
+                'id' => (string) $marche->id,
+                'nom' => $marche->nom,
+                'ville' => $marche->ville,
+            ])->values(),
+        ]);
+    }
+
     public function store(MarcheRequest $request): JsonResponse
     {
         $marche = Marche::create($request->validated());

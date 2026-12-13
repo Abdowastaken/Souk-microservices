@@ -20,6 +20,13 @@ export interface Marche {
   cree_le: string | null;
 }
 
+/** Vue publique d'un marché actif (inscription d'un marchand). */
+export interface MarchePublic {
+  id: string;
+  nom: string;
+  ville: string;
+}
+
 export interface ReglesMarche {
   marche_id: string;
   tolerance_poids_pct: string;

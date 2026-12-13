@@ -24,7 +24,7 @@ class UtilisateurResource extends JsonResource
             'adresse' => $this->adresse,
             'ville' => $this->ville,
             'role' => $this->role,
-            'marche_id' => $this->marche_id,
+            'marche_id' => $this->marche_id === null ? null : (string) $this->marche_id,
             'statut' => $this->statut,
             'derniere_connexion' => $this->derniere_connexion?->toIso8601String(),
             'cree_le' => $this->created_at?->toIso8601String(),

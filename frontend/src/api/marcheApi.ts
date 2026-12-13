@@ -9,12 +9,21 @@ import type {
   FiltresLoyers,
   Loyer,
   Marche,
+  MarchePublic,
   ReglesMarche,
   ReponseGenerationLoyers,
 } from '../types/marche';
 
 async function listerMarches(): Promise<Marche[]> {
   const { data } = await clientApi.get<{ marches: Marche[] }>('/marche/marches');
+  return data.marches;
+}
+
+/** Public : marchés actifs, pour choisir son marché à l'inscription. */
+async function listerMarchesPublics(): Promise<MarchePublic[]> {
+  const { data } = await clientApi.get<{ marches: MarchePublic[] }>(
+    '/marche/marches/publics',
+  );
   return data.marches;
 }
 
@@ -171,6 +180,7 @@ async function mesLoyers(filtres: FiltresLoyers = {}): Promise<Loyer[]> {
 
 export const marcheApi = {
   listerMarches,
+  listerMarchesPublics,
   detailMarche,
   creerMarche,
   modifierMarche,

@@ -3,6 +3,8 @@ import { AuthShell } from '../components/AuthShell';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { messageErreur } from '../api/client';
+import { marcheApi } from '../api/marcheApi';
+import { useRequete } from '../hooks/useRequete';
 import type {
   DonneesInscription,
   TypeFournisseur,
@@ -37,7 +39,7 @@ const INITIAL: Formulaire = {
   adresse: '',
   motDePasse: '',
   confirmation: '',
-  marcheId: '1',
+  marcheId: '',
   typeFournisseur: 'ferme',
   superficieHa: '',
   culturesPrincipales: '',
@@ -49,6 +51,9 @@ export function RegisterPage() {
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [inscrit, setInscrit] = useState(false);
+  const marches = useRequete('marches-publics', () =>
+    marcheApi.listerMarchesPublics(),
+  );
 
   function modifier<Champ extends keyof Formulaire>(
     champ: Champ,
@@ -63,6 +68,11 @@ export function RegisterPage() {
 
     if (formulaire.motDePasse !== formulaire.confirmation) {
       setErreur('La confirmation du mot de passe ne correspond pas.');
+      return;
+    }
+
+    if (formulaire.role === 'marchand' && !formulaire.marcheId) {
+      setErreur('Choisissez le marché de rattachement.');
       return;
     }
 
@@ -211,17 +221,29 @@ export function RegisterPage() {
 
           {formulaire.role === 'marchand' ? (
             <Champ
-              libelle="Identifiant du marché"
-              aide="Le marché 1 est le marché de démonstration."
+              libelle="Marché"
+              aide={
+                marches.erreur
+                  ? `Liste des marchés indisponible : ${marches.erreur}`
+                  : 'Le marché où se trouve votre boutique.'
+              }
             >
-              <input
-                type="number"
-                min={1}
+              <select
                 required
                 value={formulaire.marcheId}
                 onChange={(evenement) => modifier('marcheId', evenement.target.value)}
+                disabled={marches.chargement || !!marches.erreur}
                 className={classesChamp}
-              />
+              >
+                <option value="" disabled>
+                  {marches.chargement ? 'Chargement…' : 'Choisir un marché'}
+                </option>
+                {(marches.donnees ?? []).map((marche) => (
+                  <option key={marche.id} value={marche.id}>
+                    {marche.nom} — {marche.ville}
+                  </option>
+                ))}
+              </select>
             </Champ>
           ) : (
             <Champ libelle="Type de fournisseur">
