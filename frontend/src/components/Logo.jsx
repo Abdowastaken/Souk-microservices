@@ -1,6 +1,6 @@
 import { Tomate } from './illustrations/Produce';
 
-export function Logo({ clair = false }: { clair?: boolean }) {
+export function Logo({ clair = false }) {
   return (
     <span className="inline-flex items-center gap-2">
       <Tomate className="h-8 w-8" />

@@ -1,14 +1,8 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState } from 'react';
 import { catalogueApi } from '../../api/catalogueApi';
 import { commandesApi } from '../../api/commandesApi';
 import { useAction } from '../../hooks/useAction';
 import { useRequete } from '../../hooks/useRequete';
-import type {
-  CategorieProduit,
-  Offre,
-  Qualite,
-} from '../../types/catalogue';
-import type { ModeLivraison } from '../../types/commandes';
 import {
   LIBELLES_QUALITE,
   dateDuJour,
@@ -29,22 +23,17 @@ import {
   classesTh,
 } from '../../styles/ui';
 
-interface LignePanier {
-  offre: Offre;
-  quantite: string;
-}
-
 export function OffresSection() {
-  const [categorie, setCategorie] = useState<CategorieProduit | ''>('');
+  const [categorie, setCategorie] = useState('');
   const [produitId, setProduitId] = useState('');
-  const [qualite, setQualite] = useState<Qualite | ''>('');
-  const [quantites, setQuantites] = useState<Record<string, string>>({});
-  const [panier, setPanier] = useState<LignePanier[]>([]);
-  const [modeLivraison, setModeLivraison] = useState<ModeLivraison>('livraison');
+  const [qualite, setQualite] = useState('');
+  const [quantites, setQuantites] = useState({});
+  const [panier, setPanier] = useState([]);
+  const [modeLivraison, setModeLivraison] = useState('livraison');
   const [dateSouhaitee, setDateSouhaitee] = useState('');
   const [adresse, setAdresse] = useState('');
-  const [erreurPanier, setErreurPanier] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [erreurPanier, setErreurPanier] = useState(null);
+  const [message, setMessage] = useState(null);
 
   const produits = useRequete('produits-marchand', () =>
     catalogueApi.listerProduits(),
@@ -60,7 +49,7 @@ export function OffresSection() {
       }),
   );
 
-  const creer = useAction((donnees: Parameters<typeof commandesApi.creerCommande>[0]) =>
+  const creer = useAction((donnees) =>
     commandesApi.creerCommande(donnees),
   );
 
@@ -81,7 +70,7 @@ export function OffresSection() {
 
   const fournisseurPanier = panier[0]?.offre.fournisseur_id ?? null;
 
-  function ajouter(offre: Offre) {
+  function ajouter(offre) {
     setErreurPanier(null);
     setMessage(null);
 
@@ -115,9 +104,7 @@ export function OffresSection() {
     }
 
     setPanier((precedent) => {
-      const existante = precedent.find(
-        (ligne) => ligne.offre.id === offre.id,
-      );
+      const existante = precedent.find((ligne) => ligne.offre.id === offre.id);
 
       if (existante) {
         return precedent.map((ligne) =>
@@ -133,7 +120,7 @@ export function OffresSection() {
     setQuantites((precedent) => ({ ...precedent, [offre.id]: '' }));
   }
 
-  function retirer(offreId: string) {
+  function retirer(offreId) {
     setPanier((precedent) =>
       precedent.filter((ligne) => ligne.offre.id !== offreId),
     );
@@ -144,7 +131,7 @@ export function OffresSection() {
     setErreurPanier(null);
   }
 
-  async function soumettre(evenement: FormEvent<HTMLFormElement>) {
+  async function soumettre(evenement) {
     evenement.preventDefault();
     setErreurPanier(null);
     setMessage(null);
@@ -193,7 +180,7 @@ export function OffresSection() {
             <select
               value={categorie}
               onChange={(evenement) => {
-                setCategorie(evenement.target.value as CategorieProduit | '');
+                setCategorie(evenement.target.value);
                 setProduitId('');
               }}
               className={classesChamp}
@@ -222,7 +209,7 @@ export function OffresSection() {
             <select
               value={qualite}
               onChange={(evenement) =>
-                setQualite(evenement.target.value as Qualite | '')
+                setQualite(evenement.target.value)
               }
               className={classesChamp}
             >
@@ -396,7 +383,7 @@ export function OffresSection() {
                 <select
                   value={modeLivraison}
                   onChange={(evenement) =>
-                    setModeLivraison(evenement.target.value as ModeLivraison)
+                    setModeLivraison(evenement.target.value)
                   }
                   className={classesChamp}
                 >

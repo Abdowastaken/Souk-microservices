@@ -1,8 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { commandesApi } from '../../api/commandesApi';
 import { useAction } from '../../hooks/useAction';
 import { useRequete } from '../../hooks/useRequete';
-import type { Reclamation, StatutReclamation } from '../../types/commandes';
 import {
   LIBELLES_MOTIF,
   LIBELLES_STATUT_RECLAMATION,
@@ -20,11 +19,11 @@ import {
 } from '../../styles/ui';
 
 export function ReclamationsSection() {
-  const [statut, setStatut] = useState<StatutReclamation | ''>('');
-  const [selection, setSelection] = useState<Reclamation | null>(null);
-  const [decision, setDecision] = useState<'accepte' | 'conteste'>('accepte');
+  const [statut, setStatut] = useState('');
+  const [selection, setSelection] = useState(null);
+  const [decision, setDecision] = useState('accepte');
   const [reponse, setReponse] = useState('');
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState(null);
 
   const { donnees, chargement, erreur, recharger } = useRequete(
     `reclamations-fournisseur-${statut}`,
@@ -32,11 +31,11 @@ export function ReclamationsSection() {
   );
 
   const repondre = useAction(
-    (id: string, choix: 'accepte' | 'conteste', texte: string) =>
+    (id, choix, texte) =>
       commandesApi.repondreReclamation(id, choix, texte),
   );
 
-  function ouvrir(reclamation: Reclamation) {
+  function ouvrir(reclamation) {
     setSelection(reclamation);
     setDecision('accepte');
     setReponse('');
@@ -44,7 +43,7 @@ export function ReclamationsSection() {
     repondre.reinitialiser();
   }
 
-  async function soumettre(evenement: FormEvent<HTMLFormElement>) {
+  async function soumettre(evenement) {
     evenement.preventDefault();
 
     if (!selection) {
@@ -75,7 +74,7 @@ export function ReclamationsSection() {
           <select
             value={statut}
             onChange={(evenement) =>
-              setStatut(evenement.target.value as StatutReclamation | '')
+              setStatut(evenement.target.value)
             }
             className="rounded-lg border border-encre-300 bg-white px-3 py-2 text-sm"
           >
@@ -221,7 +220,7 @@ export function ReclamationsSection() {
               <select
                 value={decision}
                 onChange={(evenement) =>
-                  setDecision(evenement.target.value as 'accepte' | 'conteste')
+                  setDecision(evenement.target.value)
                 }
                 className={classesChamp}
               >

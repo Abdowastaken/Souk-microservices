@@ -1,8 +1,7 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState } from 'react';
 import { commandesApi } from '../../api/commandesApi';
 import { useAction } from '../../hooks/useAction';
 import { useRequete } from '../../hooks/useRequete';
-import type { EtatStrikes } from '../../types/commandes';
 import { Alerte, Badge, Carte, Champ, Chargement, EtatVide } from '../../components/ui';
 import {
   classesBoutonDanger,
@@ -19,7 +18,7 @@ export function StrikesSection() {
   );
 
   const fournisseurs = useMemo(() => {
-    const comptes = new Map<string, number>();
+    const comptes = new Map();
 
     for (const commande of commandes.donnees ?? []) {
       comptes.set(
@@ -33,7 +32,7 @@ export function StrikesSection() {
 
   const ids = fournisseurs.map(([id]) => id).join(',');
 
-  const etats = useRequete<EtatStrikes[]>(
+  const etats = useRequete(
     `etats-strikes-${ids}`,
     async () => {
       if (!ids) {
@@ -46,20 +45,20 @@ export function StrikesSection() {
     },
   );
 
-  const [fournisseurCible, setFournisseurCible] = useState<string | null>(null);
+  const [fournisseurCible, setFournisseurCible] = useState(null);
   const [motif, setMotif] = useState('');
   const [dateFin, setDateFin] = useState('');
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState(null);
 
   const suspendre = useAction(
-    (fournisseurId: string, motifSuspension: string, fin: string) =>
+    (fournisseurId, motifSuspension, fin) =>
       commandesApi.suspendreFournisseur(fournisseurId, {
         motif: motifSuspension,
         date_fin: fin || undefined,
       }),
   );
 
-  function ouvrirSuspension(fournisseurId: string) {
+  function ouvrirSuspension(fournisseurId) {
     setFournisseurCible(fournisseurId);
     setMotif('');
     setDateFin('');
@@ -67,7 +66,7 @@ export function StrikesSection() {
     suspendre.reinitialiser();
   }
 
-  async function soumettre(evenement: FormEvent<HTMLFormElement>) {
+  async function soumettre(evenement) {
     evenement.preventDefault();
 
     if (!fournisseurCible) {

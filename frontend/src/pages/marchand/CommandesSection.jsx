@@ -1,13 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { commandesApi } from '../../api/commandesApi';
 import { useAction } from '../../hooks/useAction';
 import { useRequete } from '../../hooks/useRequete';
-import type {
-  Commande,
-  MotifReclamation,
-  StatutCommande,
-  StatutReclamation,
-} from '../../types/commandes';
 import {
   LIBELLES_MODE_LIVRAISON,
   LIBELLES_MODE_PAIEMENT,
@@ -28,7 +22,6 @@ import {
   Champ,
   Chargement,
   EtatVide,
-  type Ton,
 } from '../../components/ui';
 import {
   classesBoutonDanger,
@@ -41,7 +34,7 @@ import {
   classesTh,
 } from '../../styles/ui';
 
-const STATUTS_PAYABLES: StatutCommande[] = [
+const STATUTS_PAYABLES = [
   'acceptee',
   'en_preparation',
   'en_livraison',
@@ -53,14 +46,14 @@ const STATUTS_PAYABLES: StatutCommande[] = [
 
 // Le marchand n'annule librement qu'avant acceptation : ensuite, seul le
 // fournisseur peut annuler (le service commandes répond 409 sinon).
-const STATUTS_ANNULABLES: StatutCommande[] = ['en_attente'];
+const STATUTS_ANNULABLES = ['en_attente'];
 
-const STATUTS_ANNULABLES_PAR_FOURNISSEUR: StatutCommande[] = [
+const STATUTS_ANNULABLES_PAR_FOURNISSEUR = [
   'acceptee',
   'en_preparation',
 ];
 
-const TON_STATUT: Record<StatutCommande, Ton> = {
+const TON_STATUT = {
   en_attente: 'alerte',
   acceptee: 'info',
   refusee: 'neutre',
@@ -73,35 +66,27 @@ const TON_STATUT: Record<StatutCommande, Ton> = {
   annulee: 'neutre',
 };
 
-const TON_PAIEMENT: Record<string, Ton> = {
+const TON_PAIEMENT = {
   non_paye: 'danger',
   partiel: 'alerte',
   paye: 'succes',
 };
 
-const TON_RECLAMATION: Record<StatutReclamation, Ton> = {
+const TON_RECLAMATION = {
   ouverte: 'info',
   contestee: 'alerte',
   validee: 'danger',
   rejetee: 'neutre',
 };
 
-interface LigneReceptionSaisie {
-  quantite: string;
-  motif: MotifReclamation | '';
-  description: string;
-}
-
 export function CommandesSection() {
-  const [statut, setStatut] = useState<StatutCommande | ''>('');
-  const [detailId, setDetailId] = useState<string | null>(null);
-  const [receptions, setReceptions] = useState<Record<string, LigneReceptionSaisie>>(
-    {},
-  );
+  const [statut, setStatut] = useState('');
+  const [detailId, setDetailId] = useState(null);
+  const [receptions, setReceptions] = useState({});
   const [paiementMontant, setPaiementMontant] = useState('');
   const [paiementMode, setPaiementMode] = useState('especes');
   const [paiementDate, setPaiementDate] = useState(dateDuJour());
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState(null);
 
   const { donnees, chargement, erreur, recharger } = useRequete(
     `commandes-marchand-${statut}`,
@@ -109,30 +94,30 @@ export function CommandesSection() {
   );
 
   const reception = useAction(
-    (id: string, lignes: Parameters<typeof commandesApi.receptionnerCommande>[1]) =>
+    (id, lignes) =>
       commandesApi.receptionnerCommande(id, lignes),
   );
   const paiement = useAction(
-    (id: string, montant: string, mode: string, date: string) =>
+    (id, montant, mode, date) =>
       commandesApi.enregistrerPaiement(id, {
         montant,
-        mode: mode as 'especes' | 'virement' | 'cheque' | 'autre',
+        mode: mode,
         date_paiement: date || undefined,
       }),
   );
-  const annulation = useAction((id: string) => commandesApi.annulerCommande(id));
+  const annulation = useAction((id) => commandesApi.annulerCommande(id));
 
   const commandes = donnees ?? [];
   const detail = commandes.find((commande) => commande.id === detailId) ?? null;
 
-  function ouvrirDetail(commande: Commande) {
+  function ouvrirDetail(commande) {
     setDetailId(commande.id);
     setMessage(null);
     reception.reinitialiser();
     paiement.reinitialiser();
     annulation.reinitialiser();
 
-    const saisies: Record<string, LigneReceptionSaisie> = {};
+    const saisies = {};
 
     for (const ligne of commande.lignes ?? []) {
       saisies[ligne.id] = {
@@ -153,7 +138,7 @@ export function CommandesSection() {
     setPaiementDate(dateDuJour());
   }
 
-  async function soumettreReception(evenement: FormEvent<HTMLFormElement>) {
+  async function soumettreReception(evenement) {
     evenement.preventDefault();
 
     if (!detail) {
@@ -183,7 +168,7 @@ export function CommandesSection() {
     }
   }
 
-  async function soumettrePaiement(evenement: FormEvent<HTMLFormElement>) {
+  async function soumettrePaiement(evenement) {
     evenement.preventDefault();
 
     if (!detail) {
@@ -205,7 +190,7 @@ export function CommandesSection() {
     }
   }
 
-  async function annuler(commande: Commande) {
+  async function annuler(commande) {
     setMessage(null);
     const resultat = await annulation.executer(commande.id);
 
@@ -229,14 +214,12 @@ export function CommandesSection() {
           <select
             value={statut}
             onChange={(evenement) =>
-              setStatut(evenement.target.value as StatutCommande | '')
+              setStatut(evenement.target.value)
             }
             className="rounded-lg border border-encre-300 bg-white px-3 py-2 text-sm"
           >
             <option value="">Tous les statuts</option>
-            {(
-              Object.keys(LIBELLES_STATUT_COMMANDE) as StatutCommande[]
-            ).map((valeur) => (
+            {Object.keys(LIBELLES_STATUT_COMMANDE).map((valeur) => (
               <option key={valeur} value={valeur}>
                 {LIBELLES_STATUT_COMMANDE[valeur]}
               </option>
@@ -510,9 +493,7 @@ export function CommandesSection() {
                                   ...precedent,
                                   [ligne.id]: {
                                     ...precedent[ligne.id],
-                                    motif: evenement.target.value as
-                                      | MotifReclamation
-                                      | '',
+                                    motif: evenement.target.value,
                                   },
                                 }))
                               }

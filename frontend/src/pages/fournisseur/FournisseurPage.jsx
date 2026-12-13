@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { LIBELLES_VALIDATION } from '../../i18n/libelles';
-import { Alerte, Onglets, type Onglet } from '../../components/ui';
+import { Alerte, Onglets } from '../../components/ui';
 import { CommandesSection } from './CommandesSection';
 import { OffresSection } from './OffresSection';
 import { ReclamationsSection } from './ReclamationsSection';
 import { StrikesSection } from './StrikesSection';
 
-const ONGLETS: Onglet[] = [
+const ONGLETS = [
   { cle: 'offres', libelle: 'Mes offres' },
   { cle: 'commandes', libelle: 'Commandes' },
   { cle: 'litiges', libelle: 'Réclamations' },

@@ -1,10 +1,9 @@
-import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Cutout } from './Cutout';
 import { Logo } from './Logo';
 
 /** Mise en page des écrans de connexion / inscription : panneau visuel + formulaire. */
-export function AuthShell({ children, large = false }: { children: ReactNode; large?: boolean }) {
+export function AuthShell({ children, large = false }) {
   return (
     <div className="grid min-h-screen lg:grid-cols-[1fr_1.1fr]">
       <aside className="relative hidden overflow-hidden bg-gradient-to-br from-souk-200 via-souk-100 to-terre-100 p-10 lg:flex lg:flex-col">

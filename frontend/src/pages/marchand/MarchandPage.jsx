@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { Onglets, type Onglet } from '../../components/ui';
+import { Onglets } from '../../components/ui';
 import { CaisseSection } from './CaisseSection';
 import { CommandesSection } from './CommandesSection';
 import { LoyersMarchandSection } from './LoyersSection';
 import { OffresSection } from './OffresSection';
 import { StocksSection } from './StocksSection';
 
-const ONGLETS: Onglet[] = [
+const ONGLETS = [
   { cle: 'offres', libelle: 'Catalogue' },
   { cle: 'commandes', libelle: 'Commandes' },
   { cle: 'caisse', libelle: 'Point de vente' },

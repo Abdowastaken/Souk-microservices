@@ -1,71 +1,49 @@
 import { clientApi } from './client';
-import type {
-  DonneesConnexion,
-  DonneesInscription,
-  DonneesResponsable,
-  FiltresUtilisateurs,
-  Fournisseur,
-  ReponseConnexion,
-  StatutValidation,
-  Utilisateur,
-} from '../types/auth';
 
-async function connexion(donnees: DonneesConnexion): Promise<ReponseConnexion> {
-  const { data } = await clientApi.post<ReponseConnexion>('/auth/connexion', donnees);
+async function connexion(donnees) {
+  const { data } = await clientApi.post('/auth/connexion', donnees);
   return data;
 }
 
-async function inscription(
-  donnees: DonneesInscription,
-): Promise<{ utilisateur: Utilisateur }> {
-  const { data } = await clientApi.post<{ utilisateur: Utilisateur }>(
-    '/auth/inscription',
-    donnees,
-  );
+async function inscription(donnees) {
+  const { data } = await clientApi.post('/auth/inscription', donnees);
   return data;
 }
 
-async function moi(): Promise<Utilisateur> {
-  const { data } = await clientApi.get<{ utilisateur: Utilisateur }>('/auth/moi');
+async function moi() {
+  const { data } = await clientApi.get('/auth/moi');
   return data.utilisateur;
 }
 
-async function deconnexion(): Promise<void> {
+async function deconnexion() {
   await clientApi.post('/auth/deconnexion');
 }
 
-async function listerFournisseurs(
-  statut: StatutValidation = 'en_attente',
-): Promise<Fournisseur[]> {
-  const { data } = await clientApi.get<{ fournisseurs: Fournisseur[] }>(
+async function listerFournisseurs(statut = 'en_attente') {
+  const { data } = await clientApi.get(
     '/auth/admin/fournisseurs',
     { params: { statut } },
   );
   return data.fournisseurs;
 }
 
-async function validerFournisseur(id: string): Promise<Fournisseur> {
-  const { data } = await clientApi.post<{ fournisseur: Fournisseur }>(
+async function validerFournisseur(id) {
+  const { data } = await clientApi.post(
     `/auth/admin/fournisseurs/${id}/valider`,
   );
   return data.fournisseur;
 }
 
-async function refuserFournisseur(
-  id: string,
-  motifRefus: string,
-): Promise<Fournisseur> {
-  const { data } = await clientApi.post<{ fournisseur: Fournisseur }>(
+async function refuserFournisseur(id, motifRefus) {
+  const { data } = await clientApi.post(
     `/auth/admin/fournisseurs/${id}/refuser`,
     { motif_refus: motifRefus },
   );
   return data.fournisseur;
 }
 
-async function listerUtilisateurs(
-  filtres: FiltresUtilisateurs = {},
-): Promise<Utilisateur[]> {
-  const { data } = await clientApi.get<{ utilisateurs: Utilisateur[] }>(
+async function listerUtilisateurs(filtres = {}) {
+  const { data } = await clientApi.get(
     '/auth/admin/utilisateurs',
     {
       params: {
@@ -78,25 +56,20 @@ async function listerUtilisateurs(
   return data.utilisateurs;
 }
 
-async function creerResponsable(
-  donnees: DonneesResponsable,
-): Promise<Utilisateur> {
-  const { data } = await clientApi.post<{ utilisateur: Utilisateur }>(
-    '/auth/admin/responsables',
-    donnees,
-  );
+async function creerResponsable(donnees) {
+  const { data } = await clientApi.post('/auth/admin/responsables', donnees);
   return data.utilisateur;
 }
 
-async function suspendreUtilisateur(id: string): Promise<Utilisateur> {
-  const { data } = await clientApi.post<{ utilisateur: Utilisateur }>(
+async function suspendreUtilisateur(id) {
+  const { data } = await clientApi.post(
     `/auth/admin/utilisateurs/${id}/suspendre`,
   );
   return data.utilisateur;
 }
 
-async function reactiverUtilisateur(id: string): Promise<Utilisateur> {
-  const { data } = await clientApi.post<{ utilisateur: Utilisateur }>(
+async function reactiverUtilisateur(id) {
+  const { data } = await clientApi.post(
     `/auth/admin/utilisateurs/${id}/reactiver`,
   );
   return data.utilisateur;

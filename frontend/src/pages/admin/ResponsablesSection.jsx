@@ -1,9 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { authApi } from '../../api/authApi';
 import { marcheApi } from '../../api/marcheApi';
 import { useAction } from '../../hooks/useAction';
 import { useRequete } from '../../hooks/useRequete';
-import type { DonneesResponsable } from '../../types/auth';
 import {
   formaterDateHeure,
 } from '../../i18n/libelles';
@@ -16,19 +15,7 @@ import {
   classesTh,
 } from '../../styles/ui';
 
-interface FormulaireResponsable {
-  nom: string;
-  prenom: string;
-  telephone: string;
-  email: string;
-  ville: string;
-  adresse: string;
-  motDePasse: string;
-  confirmation: string;
-  marcheId: string;
-}
-
-const FORMULAIRE_VIDE: FormulaireResponsable = {
+const FORMULAIRE_VIDE = {
   nom: '',
   prenom: '',
   telephone: '',
@@ -45,21 +32,18 @@ export function ResponsablesSection() {
   const responsables = useRequete('utilisateurs-responsables', () =>
     authApi.listerUtilisateurs({ role: 'responsable' }),
   );
-  const [formulaire, setFormulaire] = useState<FormulaireResponsable>(FORMULAIRE_VIDE);
-  const [message, setMessage] = useState<string | null>(null);
+  const [formulaire, setFormulaire] = useState(FORMULAIRE_VIDE);
+  const [message, setMessage] = useState(null);
 
-  const creer = useAction((donnees: DonneesResponsable) =>
+  const creer = useAction((donnees) =>
     authApi.creerResponsable(donnees),
   );
 
-  function modifier<Cle extends keyof FormulaireResponsable>(
-    champ: Cle,
-    valeur: FormulaireResponsable[Cle],
-  ) {
+  function modifier(champ, valeur) {
     setFormulaire((precedent) => ({ ...precedent, [champ]: valeur }));
   }
 
-  async function soumettre(evenement: FormEvent<HTMLFormElement>) {
+  async function soumettre(evenement) {
     evenement.preventDefault();
     setMessage(null);
 

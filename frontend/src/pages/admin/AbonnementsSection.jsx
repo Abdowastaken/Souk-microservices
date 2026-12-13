@@ -1,8 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { marcheApi } from '../../api/marcheApi';
 import { useAction } from '../../hooks/useAction';
 import { useRequete } from '../../hooks/useRequete';
-import type { StatutAbonnement } from '../../types/marche';
 import {
   LIBELLES_STATUT_ABONNEMENT,
   dateDuJour,
@@ -29,7 +28,7 @@ export function AbonnementsSection() {
   const [montant, setMontant] = useState('500.00');
   const [dateDebut, setDateDebut] = useState(dateDuJour());
   const [dateFin, setDateFin] = useState(DANS_UN_MOIS);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState(null);
 
   const abonnements = useRequete(
     `abonnements-${marcheId}`,
@@ -49,11 +48,11 @@ export function AbonnementsSection() {
   });
 
   const changerStatut = useAction(
-    async (id: string, statut: StatutAbonnement) =>
+    async (id, statut) =>
       marcheApi.modifierAbonnement(id, { statut }),
   );
 
-  async function soumettre(evenement: FormEvent<HTMLFormElement>) {
+  async function soumettre(evenement) {
     evenement.preventDefault();
     setMessage(null);
     const resultat = await creer.executer();
@@ -64,7 +63,7 @@ export function AbonnementsSection() {
     }
   }
 
-  async function statut(id: string, valeur: StatutAbonnement) {
+  async function statut(id, valeur) {
     const resultat = await changerStatut.executer(id, valeur);
 
     if (resultat) {

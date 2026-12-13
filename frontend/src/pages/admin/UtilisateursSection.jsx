@@ -3,7 +3,6 @@ import { authApi } from '../../api/authApi';
 import { useAction } from '../../hooks/useAction';
 import { useRequete } from '../../hooks/useRequete';
 import { useAuth } from '../../context/AuthContext';
-import type { Role, StatutUtilisateur } from '../../types/auth';
 import { LIBELLES_ROLE, formaterDateHeure } from '../../i18n/libelles';
 import { Alerte, Badge, Carte, Chargement, EtatVide } from '../../components/ui';
 import {
@@ -16,22 +15,22 @@ import {
 
 export function UtilisateursSection() {
   const { utilisateur: compteConnecte } = useAuth();
-  const [role, setRole] = useState<Role | ''>('');
-  const [statut, setStatut] = useState<StatutUtilisateur | ''>('');
-  const [message, setMessage] = useState<string | null>(null);
+  const [role, setRole] = useState('');
+  const [statut, setStatut] = useState('');
+  const [message, setMessage] = useState(null);
 
   const { donnees, chargement, erreur, recharger } = useRequete(
     `utilisateurs-${role}-${statut}`,
     () => authApi.listerUtilisateurs({ role, statut }),
   );
 
-  const changerStatut = useAction((id: string, action: 'suspendre' | 'reactiver') =>
+  const changerStatut = useAction((id, action) =>
     action === 'suspendre'
       ? authApi.suspendreUtilisateur(id)
       : authApi.reactiverUtilisateur(id),
   );
 
-  async function basculer(id: string, cible: StatutUtilisateur) {
+  async function basculer(id, cible) {
     setMessage(null);
     const resultat = await changerStatut.executer(
       id,
@@ -54,7 +53,7 @@ export function UtilisateursSection() {
         <div className="flex flex-wrap gap-2">
           <select
             value={role}
-            onChange={(evenement) => setRole(evenement.target.value as Role | '')}
+            onChange={(evenement) => setRole(evenement.target.value)}
             className="rounded-lg border border-encre-300 bg-white px-3 py-2 text-sm"
           >
             <option value="">Tous les rôles</option>
@@ -66,7 +65,7 @@ export function UtilisateursSection() {
           <select
             value={statut}
             onChange={(evenement) =>
-              setStatut(evenement.target.value as StatutUtilisateur | '')
+              setStatut(evenement.target.value)
             }
             className="rounded-lg border border-encre-300 bg-white px-3 py-2 text-sm"
           >

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { marcheApi } from '../../api/marcheApi';
 import { useAction } from '../../hooks/useAction';
 import { useRequete } from '../../hooks/useRequete';
@@ -8,25 +8,18 @@ import {
   classesChamp,
 } from '../../styles/ui';
 
-interface FormulaireRegles {
-  tolerance: string;
-  seuilAlerte: string;
-  seuilSuspension: string;
-  duree: string;
-}
-
-export function ReglesSection({ marcheId }: { marcheId: string }) {
+export function ReglesSection({ marcheId }) {
   const { donnees, chargement, erreur, recharger } = useRequete(
     `regles-${marcheId}`,
     () => marcheApi.reglesMarche(marcheId),
   );
-  const [formulaire, setFormulaire] = useState<FormulaireRegles>({
+  const [formulaire, setFormulaire] = useState({
     tolerance: '2',
     seuilAlerte: '3',
     seuilSuspension: '5',
     duree: '6',
   });
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState(null);
 
   useEffect(() => {
     if (donnees) {
@@ -48,7 +41,7 @@ export function ReglesSection({ marcheId }: { marcheId: string }) {
     }),
   );
 
-  async function soumettre(evenement: FormEvent<HTMLFormElement>) {
+  async function soumettre(evenement) {
     evenement.preventDefault();
     setMessage(null);
     const resultat = await enregistrer.executer();

@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { marcheApi } from '../../api/marcheApi';
 import { useRequete } from '../../hooks/useRequete';
-import type { StatutLoyer } from '../../types/marche';
 import {
   LIBELLES_STATUT_LOYER,
   formaterDate,
@@ -15,7 +14,7 @@ import {
 } from '../../styles/ui';
 
 export function LoyersMarchandSection() {
-  const [statut, setStatut] = useState<StatutLoyer | ''>('');
+  const [statut, setStatut] = useState('');
   const { donnees, chargement, erreur } = useRequete(
     `loyers-marchand-${statut}`,
     () => marcheApi.mesLoyers({ statut }),
@@ -31,7 +30,7 @@ export function LoyersMarchandSection() {
         <select
           value={statut}
           onChange={(evenement) =>
-            setStatut(evenement.target.value as StatutLoyer | '')
+            setStatut(evenement.target.value)
           }
           className="rounded-lg border border-encre-300 bg-white px-3 py-2 text-sm"
         >

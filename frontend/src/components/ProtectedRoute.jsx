@@ -1,15 +1,10 @@
 import { Navigate, Outlet } from 'react-router-dom';
 import { accueilPourRole } from '../config/acces';
 import { useAuth } from '../context/AuthContext';
-import type { Role } from '../types/auth';
 import { Chargement } from './ui';
 
-interface ProprietesRouteProtegee {
-  roles: Role[];
-}
-
 /** Garde de route : authentification puis contrôle du rôle. */
-export function RouteProtegee({ roles }: ProprietesRouteProtegee) {
+export function RouteProtegee({ roles }) {
   const { utilisateur, chargement } = useAuth();
 
   if (chargement) {

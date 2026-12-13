@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { Alerte, Onglets, type Onglet } from '../../components/ui';
+import { Alerte, Onglets } from '../../components/ui';
 import { BoutiquesSection } from './BoutiquesSection';
 import { LoyersSection } from './LoyersSection';
 import { ReclamationsSection } from './ReclamationsSection';
 import { ReglesSection } from './ReglesSection';
 import { StrikesSection } from './StrikesSection';
 
-const ONGLETS: Onglet[] = [
+const ONGLETS = [
   { cle: 'regles', libelle: 'Règles du marché' },
   { cle: 'boutiques', libelle: 'Boutiques' },
   { cle: 'loyers', libelle: 'Loyers' },

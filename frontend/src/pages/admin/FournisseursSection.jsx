@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { authApi } from '../../api/authApi';
 import { useAction } from '../../hooks/useAction';
 import { useRequete } from '../../hooks/useRequete';
-import type { StatutValidation } from '../../types/auth';
 import {
   LIBELLES_TYPE_FOURNISSEUR,
   LIBELLES_VALIDATION,
@@ -20,21 +19,21 @@ import {
 } from '../../styles/ui';
 
 export function FournisseursSection() {
-  const [statut, setStatut] = useState<StatutValidation>('en_attente');
+  const [statut, setStatut] = useState('en_attente');
   const { donnees, chargement, erreur, recharger } = useRequete(
     `fournisseurs-${statut}`,
     () => authApi.listerFournisseurs(statut),
   );
-  const [refusId, setRefusId] = useState<string | null>(null);
+  const [refusId, setRefusId] = useState(null);
   const [motifRefus, setMotifRefus] = useState('');
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState(null);
 
-  const valider = useAction((id: string) => authApi.validerFournisseur(id));
-  const refuser = useAction((id: string, motif: string) =>
+  const valider = useAction((id) => authApi.validerFournisseur(id));
+  const refuser = useAction((id, motif) =>
     authApi.refuserFournisseur(id, motif),
   );
 
-  async function validerFournisseur(id: string) {
+  async function validerFournisseur(id) {
     setMessage(null);
     const resultat = await valider.executer(id);
 
@@ -71,7 +70,7 @@ export function FournisseursSection() {
           <select
             value={statut}
             onChange={(evenement) =>
-              setStatut(evenement.target.value as StatutValidation)
+              setStatut(evenement.target.value)
             }
             className="rounded-lg border border-encre-300 bg-white px-3 py-2 text-sm"
           >

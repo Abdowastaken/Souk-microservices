@@ -6,21 +6,8 @@ import { Chargement } from '../../components/ui';
 import { accueilPourRole } from '../../config/acces';
 import { useAuth } from '../../context/AuthContext';
 
-type Categorie = 'Fruits' | 'Légumes' | 'Agrumes';
-
-interface Produit {
-  slug: string;
-  nom: string;
-  cat: Categorie;
-  prix: string;
-  min: string;
-  dispo: string;
-  origine: string;
-  badge?: string;
-}
-
 /** Exemples d'offres (illustratif) : les vraies offres viennent du service catalogue. */
-const PRODUITS: Produit[] = [
+const PRODUITS = [
   { slug: 'tomates', nom: 'Tomates grappe', cat: 'Légumes', prix: '4,80', min: '100 kg', dispo: '2 400 kg', origine: 'Berkane', badge: 'Nouveau' },
   { slug: 'orange', nom: 'Orange Maroc Late', cat: 'Agrumes', prix: '3,60', min: '200 kg', dispo: '5 000 kg', origine: 'Agadir', badge: 'Populaire' },
   { slug: 'poivrons', nom: 'Poivrons tricolores', cat: 'Légumes', prix: '7,20', min: '80 kg', dispo: '900 kg', origine: 'Taroudant' },
@@ -35,7 +22,7 @@ const PRODUITS: Produit[] = [
   { slug: 'concombre', nom: 'Concombres', cat: 'Légumes', prix: '3,20', min: '100 kg', dispo: '1 800 kg', origine: 'Souss' },
 ];
 
-const FILTRES: Array<'Tout' | Categorie> = ['Tout', 'Fruits', 'Légumes', 'Agrumes'];
+const FILTRES = ['Tout', 'Fruits', 'Légumes', 'Agrumes'];
 
 const ACTEURS = [
   { nom: 'Fournisseur', img: 'raisin', txt: 'Publiez vos offres, acceptez les commandes, suivez chaque livraison.' },
@@ -53,7 +40,7 @@ const ETAPES = [
 
 export function LandingPage() {
   const { utilisateur, chargement } = useAuth();
-  const [filtre, setFiltre] = useState<'Tout' | Categorie>('Tout');
+  const [filtre, setFiltre] = useState('Tout');
 
   if (chargement) {
     return <div className="flex min-h-screen items-center justify-center"><Chargement message="Ouverture de Souk…" /></div>;

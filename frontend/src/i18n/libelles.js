@@ -1,42 +1,24 @@
-import type { Role, StatutValidation, TypeFournisseur } from '../types/auth';
-import type {
-  MotifReclamation,
-  ModePaiement,
-  ModeLivraison,
-  StatutCommande,
-  StatutPaiement,
-  StatutReclamation,
-} from '../types/commandes';
-import type { Qualite, StatutOffre } from '../types/catalogue';
-import type {
-  StatutAbonnement,
-  StatutBoutique,
-  StatutLoyer,
-  StatutMarche,
-} from '../types/marche';
-import type { StatutVente, TypeMouvement } from '../types/stock';
-
-export const LIBELLES_ROLE: Record<Role, string> = {
+export const LIBELLES_ROLE = {
   admin: 'Administrateur',
   responsable: 'Responsable de marché',
   marchand: 'Marchand',
   fournisseur: 'Fournisseur',
 };
 
-export const LIBELLES_VALIDATION: Record<StatutValidation, string> = {
+export const LIBELLES_VALIDATION = {
   en_attente: 'En attente',
   valide: 'Validé',
   refuse: 'Refusé',
 };
 
-export const LIBELLES_TYPE_FOURNISSEUR: Record<TypeFournisseur, string> = {
+export const LIBELLES_TYPE_FOURNISSEUR = {
   ferme: 'Ferme',
   cultivateur: 'Cultivateur',
   cooperative: 'Coopérative',
   autre: 'Autre',
 };
 
-export const LIBELLES_STATUT_COMMANDE: Record<StatutCommande, string> = {
+export const LIBELLES_STATUT_COMMANDE = {
   en_attente: 'En attente',
   acceptee: 'Acceptée',
   refusee: 'Refusée',
@@ -49,79 +31,79 @@ export const LIBELLES_STATUT_COMMANDE: Record<StatutCommande, string> = {
   annulee: 'Annulée',
 };
 
-export const LIBELLES_STATUT_PAIEMENT: Record<StatutPaiement, string> = {
+export const LIBELLES_STATUT_PAIEMENT = {
   non_paye: 'Non payé',
   partiel: 'Partiel',
   paye: 'Payé',
 };
 
-export const LIBELLES_MODE_LIVRAISON: Record<ModeLivraison, string> = {
+export const LIBELLES_MODE_LIVRAISON = {
   livraison: 'Livraison',
   retrait: 'Retrait',
 };
 
-export const LIBELLES_MODE_PAIEMENT: Record<ModePaiement, string> = {
+export const LIBELLES_MODE_PAIEMENT = {
   especes: 'Espèces',
   virement: 'Virement',
   cheque: 'Chèque',
   autre: 'Autre',
 };
 
-export const LIBELLES_MOTIF: Record<MotifReclamation, string> = {
+export const LIBELLES_MOTIF = {
   poids_manquant: 'Poids manquant',
   qualite: 'Qualité',
   autre: 'Autre',
 };
 
-export const LIBELLES_STATUT_RECLAMATION: Record<StatutReclamation, string> = {
+export const LIBELLES_STATUT_RECLAMATION = {
   ouverte: 'Ouverte',
   contestee: 'Contestée',
   validee: 'Validée',
   rejetee: 'Rejetée',
 };
 
-export const LIBELLES_QUALITE: Record<Qualite, string> = {
+export const LIBELLES_QUALITE = {
   extra: 'Extra',
   premiere: 'Première',
   deuxieme: 'Deuxième',
 };
 
-export const LIBELLES_STATUT_OFFRE: Record<StatutOffre, string> = {
+export const LIBELLES_STATUT_OFFRE = {
   active: 'Active',
   masquee: 'Masquée',
   retiree: 'Retirée',
   epuisee: 'Épuisée',
 };
 
-export const LIBELLES_STATUT_MARCHE: Record<StatutMarche, string> = {
+export const LIBELLES_STATUT_MARCHE = {
   actif: 'Actif',
   inactif: 'Inactif',
 };
 
-export const LIBELLES_STATUT_BOUTIQUE: Record<StatutBoutique, string> = {
+export const LIBELLES_STATUT_BOUTIQUE = {
   libre: 'Libre',
   occupee: 'Occupée',
 };
 
-export const LIBELLES_STATUT_ABONNEMENT: Record<StatutAbonnement, string> = {
+export const LIBELLES_STATUT_ABONNEMENT = {
   actif: 'Actif',
   expire: 'Expiré',
   annule: 'Annulé',
 };
 
-export const LIBELLES_STATUT_LOYER: Record<StatutLoyer, string> = {
+export const LIBELLES_STATUT_LOYER = {
   a_payer: 'À payer',
   paye: 'Payé',
   en_retard: 'En retard',
 };
 
-export const LIBELLES_STATUT_VENTE: Record<StatutVente, string> = {
+export const LIBELLES_STATUT_VENTE = {
   brouillon: 'Brouillon',
   confirmee: 'Confirmée',
   annulee: 'Annulée',
 };
 
-export const LIBELLES_TYPE_MOUVEMENT: Record<TypeMouvement, string> = {
+export const LIBELLES_TYPE_MOUVEMENT = {
   reception: 'Réception',
   vente: 'Vente',
   perte: 'Perte',
@@ -129,7 +111,7 @@ export const LIBELLES_TYPE_MOUVEMENT: Record<TypeMouvement, string> = {
   annulation_vente: 'Annulation de vente',
 };
 
-export function formaterMontant(valeur: string | number | null | undefined): string {
+export function formaterMontant(valeur) {
   if (valeur === null || valeur === undefined || valeur === '') {
     return '—';
   }
@@ -146,10 +128,7 @@ export function formaterMontant(valeur: string | number | null | undefined): str
   }).format(nombre);
 }
 
-export function formaterKg(
-  valeur: string | number | null | undefined,
-  decimales = 3,
-): string {
+export function formaterKg(valeur, decimales = 3) {
   if (valeur === null || valeur === undefined || valeur === '') {
     return '—';
   }
@@ -166,7 +145,7 @@ export function formaterKg(
   }).format(nombre);
 }
 
-export function formaterDate(valeur: string | null | undefined): string {
+export function formaterDate(valeur) {
   if (!valeur) {
     return '—';
   }
@@ -184,7 +163,7 @@ export function formaterDate(valeur: string | null | undefined): string {
   }).format(date);
 }
 
-export function formaterDateHeure(valeur: string | null | undefined): string {
+export function formaterDateHeure(valeur) {
   if (!valeur) {
     return '—';
   }
@@ -204,11 +183,11 @@ export function formaterDateHeure(valeur: string | null | undefined): string {
   }).format(date);
 }
 
-export function dateDuJour(): string {
+export function dateDuJour() {
   return new Date().toISOString().slice(0, 10);
 }
 
-export function moisCourant(): string {
+export function moisCourant() {
   return new Date().toISOString().slice(0, 7);
 }
 
@@ -218,10 +197,7 @@ export function moisCourant(): string {
  * additionné. Afficher le total calculé autrement ferait apparaître un écart
  * d'un centime entre l'écran et le montant réellement enregistré.
  */
-export function montantLigne(
-  quantiteKg: string | number,
-  prixKg: string | number,
-): number {
+export function montantLigne(quantiteKg, prixKg) {
   const milliemes = Math.round(Number(quantiteKg) * 1000);
   const centimes = Math.round(Number(prixKg) * 100);
 
@@ -233,9 +209,7 @@ export function montantLigne(
 }
 
 /** Somme de lignes, accumulée en centimes pour éviter les dérives flottantes. */
-export function totalLignes(
-  lignes: Array<{ quantite: string; prix: string }>,
-): number {
+export function totalLignes(lignes) {
   return (
     lignes.reduce(
       (centimes, ligne) =>

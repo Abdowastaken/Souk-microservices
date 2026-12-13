@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { messageErreur } from '../api/client';
 import { accueilPourRole } from '../config/acces';
@@ -13,7 +13,7 @@ export function LoginPage() {
   const [identifiant, setIdentifiant] = useState('');
   const [motDePasse, setMotDePasse] = useState('');
   const [enCours, setEnCours] = useState(false);
-  const [erreur, setErreur] = useState<string | null>(null);
+  const [erreur, setErreur] = useState(null);
 
   useEffect(() => {
     if (utilisateur) {
@@ -21,7 +21,7 @@ export function LoginPage() {
     }
   }, [utilisateur, navigate]);
 
-  async function soumettre(evenement: FormEvent<HTMLFormElement>) {
+  async function soumettre(evenement) {
     evenement.preventDefault();
     setEnCours(true);
     setErreur(null);

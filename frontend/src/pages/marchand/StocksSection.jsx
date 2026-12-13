@@ -1,8 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { stockApi } from '../../api/stockApi';
 import { useAction } from '../../hooks/useAction';
 import { useRequete } from '../../hooks/useRequete';
-import type { Stock } from '../../types/stock';
 import {
   formaterDateHeure,
   formaterKg,
@@ -24,17 +23,15 @@ export function StocksSection() {
     () => stockApi.listerStocks(),
   );
 
-  const [selection, setSelection] = useState<Stock | null>(null);
+  const [selection, setSelection] = useState(null);
   const [prix, setPrix] = useState('');
   const [seuil, setSeuil] = useState('');
-  const [typeMouvement, setTypeMouvement] = useState<'perte' | 'ajustement'>(
-    'perte',
-  );
+  const [typeMouvement, setTypeMouvement] = useState('perte');
   const [quantiteMouvement, setQuantiteMouvement] = useState('');
   const [motifMouvement, setMotifMouvement] = useState('');
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState(null);
 
-  const modifier = useAction((id: string, prixVente: string, seuilAlerte: string) =>
+  const modifier = useAction((id, prixVente, seuilAlerte) =>
     stockApi.modifierStock(id, {
       prix_vente_kg: prixVente,
       seuil_alerte_kg: seuilAlerte,
@@ -42,7 +39,7 @@ export function StocksSection() {
   );
 
   const mouvement = useAction(
-    (id: string, type: 'perte' | 'ajustement', quantite: string, motif: string) =>
+    (id, type, quantite, motif) =>
       stockApi.enregistrerMouvement(id, {
         type,
         quantite_kg: quantite,
@@ -50,7 +47,7 @@ export function StocksSection() {
       }),
   );
 
-  function ouvrir(stock: Stock) {
+  function ouvrir(stock) {
     setSelection(stock);
     setPrix(stock.prix_vente_kg);
     setSeuil(stock.seuil_alerte_kg);
@@ -62,7 +59,7 @@ export function StocksSection() {
     mouvement.reinitialiser();
   }
 
-  async function enregistrerParametres(evenement: FormEvent<HTMLFormElement>) {
+  async function enregistrerParametres(evenement) {
     evenement.preventDefault();
 
     if (!selection) {
@@ -79,7 +76,7 @@ export function StocksSection() {
     }
   }
 
-  async function enregistrerMouvement(evenement: FormEvent<HTMLFormElement>) {
+  async function enregistrerMouvement(evenement) {
     evenement.preventDefault();
 
     if (!selection) {
@@ -245,9 +242,7 @@ export function StocksSection() {
                   <select
                     value={typeMouvement}
                     onChange={(evenement) =>
-                      setTypeMouvement(
-                        evenement.target.value as 'perte' | 'ajustement',
-                      )
+                      setTypeMouvement(evenement.target.value)
                     }
                     className={classesChamp}
                   >

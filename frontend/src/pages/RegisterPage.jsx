@@ -1,35 +1,15 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { AuthShell } from '../components/AuthShell';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { messageErreur } from '../api/client';
 import { marcheApi } from '../api/marcheApi';
 import { useRequete } from '../hooks/useRequete';
-import type {
-  DonneesInscription,
-  TypeFournisseur,
-} from '../types/auth';
 import { Alerte, Champ } from '../components/ui';
 import { classesBoutonPrimaire, classesChamp } from '../styles/ui';
 import { LIBELLES_TYPE_FOURNISSEUR } from '../i18n/libelles';
 
-interface Formulaire {
-  role: 'marchand' | 'fournisseur';
-  nom: string;
-  prenom: string;
-  telephone: string;
-  email: string;
-  ville: string;
-  adresse: string;
-  motDePasse: string;
-  confirmation: string;
-  marcheId: string;
-  typeFournisseur: TypeFournisseur;
-  superficieHa: string;
-  culturesPrincipales: string;
-}
-
-const INITIAL: Formulaire = {
+const INITIAL = {
   role: 'marchand',
   nom: '',
   prenom: '',
@@ -47,22 +27,19 @@ const INITIAL: Formulaire = {
 
 export function RegisterPage() {
   const { inscription } = useAuth();
-  const [formulaire, setFormulaire] = useState<Formulaire>(INITIAL);
+  const [formulaire, setFormulaire] = useState(INITIAL);
   const [enCours, setEnCours] = useState(false);
-  const [erreur, setErreur] = useState<string | null>(null);
+  const [erreur, setErreur] = useState(null);
   const [inscrit, setInscrit] = useState(false);
   const marches = useRequete('marches-publics', () =>
     marcheApi.listerMarchesPublics(),
   );
 
-  function modifier<Champ extends keyof Formulaire>(
-    champ: Champ,
-    valeur: Formulaire[Champ],
-  ) {
+  function modifier(champ, valeur) {
     setFormulaire((precedent) => ({ ...precedent, [champ]: valeur }));
   }
 
-  async function soumettre(evenement: FormEvent<HTMLFormElement>) {
+  async function soumettre(evenement) {
     evenement.preventDefault();
     setErreur(null);
 
@@ -79,7 +56,7 @@ export function RegisterPage() {
     setEnCours(true);
 
     try {
-      const donnees: DonneesInscription = {
+      const donnees = {
         nom: formulaire.nom,
         prenom: formulaire.prenom || undefined,
         telephone: formulaire.telephone,
@@ -158,7 +135,7 @@ export function RegisterPage() {
             <select
               value={formulaire.role}
               onChange={(evenement) =>
-                modifier('role', evenement.target.value as Formulaire['role'])
+                modifier('role', evenement.target.value)
               }
               className={classesChamp}
             >
@@ -250,10 +227,7 @@ export function RegisterPage() {
               <select
                 value={formulaire.typeFournisseur}
                 onChange={(evenement) =>
-                  modifier(
-                    'typeFournisseur',
-                    evenement.target.value as TypeFournisseur,
-                  )
+                  modifier('typeFournisseur', evenement.target.value)
                 }
                 className={classesChamp}
               >

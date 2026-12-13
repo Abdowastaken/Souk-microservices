@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { marcheApi } from '../../api/marcheApi';
 import { useAction } from '../../hooks/useAction';
 import { useRequete } from '../../hooks/useRequete';
-import type { StatutLoyer } from '../../types/marche';
 import {
   LIBELLES_STATUT_LOYER,
   dateDuJour,
@@ -19,10 +18,10 @@ import {
   classesTh,
 } from '../../styles/ui';
 
-export function LoyersSection({ marcheId }: { marcheId: string }) {
+export function LoyersSection({ marcheId }) {
   const [mois, setMois] = useState(moisCourant());
-  const [statut, setStatut] = useState<StatutLoyer | ''>('');
-  const [message, setMessage] = useState<string | null>(null);
+  const [statut, setStatut] = useState('');
+  const [message, setMessage] = useState(null);
 
   const { donnees, chargement, erreur, recharger } = useRequete(
     `loyers-${marcheId}-${mois}-${statut}`,
@@ -30,7 +29,7 @@ export function LoyersSection({ marcheId }: { marcheId: string }) {
   );
 
   const generer = useAction(() => marcheApi.genererLoyers(marcheId, mois));
-  const payer = useAction((id: string, cible: StatutLoyer) =>
+  const payer = useAction((id, cible) =>
     marcheApi.modifierLoyer(
       id,
       cible,
@@ -50,7 +49,7 @@ export function LoyersSection({ marcheId }: { marcheId: string }) {
     }
   }
 
-  async function changerStatut(id: string, cible: StatutLoyer) {
+  async function changerStatut(id, cible) {
     setMessage(null);
     const resultat = await payer.executer(id, cible);
 
@@ -77,7 +76,7 @@ export function LoyersSection({ marcheId }: { marcheId: string }) {
           <select
             value={statut}
             onChange={(evenement) =>
-              setStatut(evenement.target.value as StatutLoyer | '')
+              setStatut(evenement.target.value)
             }
             className="rounded-lg border border-encre-300 bg-white px-3 py-2 text-sm"
           >

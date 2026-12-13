@@ -6,15 +6,13 @@ import { messageErreur } from '../api/client';
  * message d'erreur exploitable. L'action ne lève jamais : le résultat vaut
  * `null` en cas d'échec, la page affiche `erreur`.
  */
-export function useAction<Arguments extends unknown[], Resultat>(
-  action: (...arguments_: Arguments) => Promise<Resultat>,
-) {
+export function useAction(action) {
   const [enCours, setEnCours] = useState(false);
-  const [erreur, setErreur] = useState<string | null>(null);
-  const [succes, setSucces] = useState<string | null>(null);
+  const [erreur, setErreur] = useState(null);
+  const [succes, setSucces] = useState(null);
 
   const executer = useCallback(
-    async (...arguments_: Arguments): Promise<Resultat | null> => {
+    async (...arguments_) => {
       setEnCours(true);
       setErreur(null);
       setSucces(null);

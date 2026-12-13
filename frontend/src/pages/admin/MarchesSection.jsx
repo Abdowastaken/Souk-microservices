@@ -1,8 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { marcheApi } from '../../api/marcheApi';
 import { useAction } from '../../hooks/useAction';
 import { useRequete } from '../../hooks/useRequete';
-import type { DonneesMarche, Marche, StatutMarche } from '../../types/marche';
 import { LIBELLES_STATUT_MARCHE, formaterMontant } from '../../i18n/libelles';
 import { Alerte, Badge, Carte, Champ, Chargement, EtatVide } from '../../components/ui';
 import {
@@ -14,18 +13,7 @@ import {
   classesTh,
 } from '../../styles/ui';
 
-interface FormulaireMarche {
-  nom: string;
-  ville: string;
-  adresse: string;
-  tolerance: string;
-  seuilAlerte: string;
-  seuilSuspension: string;
-  duree: string;
-  statut: StatutMarche;
-}
-
-const FORMULAIRE_VIDE: FormulaireMarche = {
+const FORMULAIRE_VIDE = {
   nom: '',
   ville: '',
   adresse: '',
@@ -41,11 +29,11 @@ export function MarchesSection() {
     'marches-admin',
     () => marcheApi.listerMarches(),
   );
-  const [formulaire, setFormulaire] = useState<FormulaireMarche>(FORMULAIRE_VIDE);
-  const [edition, setEdition] = useState<Marche | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [formulaire, setFormulaire] = useState(FORMULAIRE_VIDE);
+  const [edition, setEdition] = useState(null);
+  const [message, setMessage] = useState(null);
 
-  const enregistrer = useAction(async (id: string | null, donnees: DonneesMarche) => {
+  const enregistrer = useAction(async (id, donnees) => {
     if (id) {
       return marcheApi.modifierMarche(id, donnees);
     }
@@ -53,14 +41,11 @@ export function MarchesSection() {
     return marcheApi.creerMarche(donnees);
   });
 
-  function modifier<Cle extends keyof FormulaireMarche>(
-    champ: Cle,
-    valeur: FormulaireMarche[Cle],
-  ) {
+  function modifier(champ, valeur) {
     setFormulaire((precedent) => ({ ...precedent, [champ]: valeur }));
   }
 
-  function chargerEdition(marche: Marche) {
+  function chargerEdition(marche) {
     setEdition(marche);
     setFormulaire({
       nom: marche.nom,
@@ -80,11 +65,11 @@ export function MarchesSection() {
     setFormulaire(FORMULAIRE_VIDE);
   }
 
-  async function soumettre(evenement: FormEvent<HTMLFormElement>) {
+  async function soumettre(evenement) {
     evenement.preventDefault();
     setMessage(null);
 
-    const donnees: DonneesMarche = {
+    const donnees = {
       nom: formulaire.nom,
       ville: formulaire.ville,
       adresse: formulaire.adresse || undefined,
@@ -185,7 +170,7 @@ export function MarchesSection() {
               <select
                 value={formulaire.statut}
                 onChange={(evenement) =>
-                  modifier('statut', evenement.target.value as StatutMarche)
+                  modifier('statut', evenement.target.value)
                 }
                 className={classesChamp}
               >

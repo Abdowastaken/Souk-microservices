@@ -1,9 +1,6 @@
-import type { ReactNode } from 'react';
 import { classesLibelle } from '../styles/ui';
 
-export type Ton = 'neutre' | 'succes' | 'alerte' | 'danger' | 'info';
-
-const CLASSES_TON: Record<Ton, string> = {
+const CLASSES_TON = {
   neutre: 'bg-encre-100 text-encre-700 ring-encre-200',
   succes: 'bg-souk-100 text-souk-800 ring-souk-200',
   alerte: 'bg-amber-50 text-amber-800 ring-amber-200',
@@ -11,13 +8,7 @@ const CLASSES_TON: Record<Ton, string> = {
   info: 'bg-blue-50 text-blue-700 ring-blue-200',
 };
 
-export function Badge({
-  children,
-  ton = 'neutre',
-}: {
-  children: ReactNode;
-  ton?: Ton;
-}) {
+export function Badge({ children, ton = 'neutre' }) {
   return (
     <span
       className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${CLASSES_TON[ton]}`}
@@ -27,17 +18,7 @@ export function Badge({
   );
 }
 
-export function Carte({
-  titre,
-  description,
-  actions,
-  children,
-}: {
-  titre?: string;
-  description?: string;
-  actions?: ReactNode;
-  children: ReactNode;
-}) {
+export function Carte({ titre, description, actions, children }) {
   return (
     <section className="rounded-xl border border-encre-200/80 bg-white/90 p-5 shadow-carte backdrop-blur">
       {titre || description || actions ? (
@@ -58,14 +39,8 @@ export function Carte({
   );
 }
 
-export function Alerte({
-  ton = 'danger',
-  children,
-}: {
-  ton?: Ton;
-  children: ReactNode;
-}) {
-  const classes: Record<Ton, string> = {
+export function Alerte({ ton = 'danger', children }) {
+  const classes = {
     neutre: 'border-encre-200 bg-encre-50 text-encre-700',
     succes: 'border-souk-200 bg-souk-50 text-souk-800',
     alerte: 'border-amber-200 bg-amber-50 text-amber-800',
@@ -83,7 +58,7 @@ export function Alerte({
   );
 }
 
-export function EtatVide({ children }: { children: ReactNode }) {
+export function EtatVide({ children }) {
   return (
     <p className="rounded-lg border border-dashed border-encre-300 px-4 py-6 text-center text-sm text-encre-500">
       {children}
@@ -91,7 +66,7 @@ export function EtatVide({ children }: { children: ReactNode }) {
   );
 }
 
-export function Chargement({ message = 'Chargement…' }: { message?: string }) {
+export function Chargement({ message = 'Chargement…' }) {
   return (
     <p className="animate-pulse py-6 text-center text-sm font-medium text-encre-500">
       {message}
@@ -99,20 +74,7 @@ export function Chargement({ message = 'Chargement…' }: { message?: string }) 
   );
 }
 
-export interface Onglet {
-  cle: string;
-  libelle: string;
-}
-
-export function Onglets({
-  onglets,
-  actif,
-  onChange,
-}: {
-  onglets: Onglet[];
-  actif: string;
-  onChange: (cle: string) => void;
-}) {
+export function Onglets({ onglets, actif, onChange }) {
   return (
     <nav
       aria-label="Sections"
@@ -141,15 +103,7 @@ export function Onglets({
   );
 }
 
-export function Champ({
-  libelle,
-  aide,
-  children,
-}: {
-  libelle: string;
-  aide?: string;
-  children: ReactNode;
-}) {
+export function Champ({ libelle, aide, children }) {
   return (
     <label className="block">
       <span className={classesLibelle}>{libelle}</span>

@@ -1,20 +1,10 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 
 /**
  * Photo locale (public/images/…) avec repli élégant : si le fichier est absent,
  * on affiche `repli` (illustration SVG) au lieu d'une image cassée.
  */
-export function Photo({
-  src,
-  alt,
-  className = '',
-  repli,
-}: {
-  src: string;
-  alt: string;
-  className?: string;
-  repli?: ReactNode;
-}) {
+export function Photo({ src, alt, className = '', repli }) {
   const [absente, setAbsente] = useState(false);
 
   if (absente) {

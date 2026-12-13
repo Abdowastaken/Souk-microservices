@@ -1,13 +1,5 @@
 /** Produit détouré (public/produits/<nom>.webp, fond transparent). */
-export function Cutout({
-  nom,
-  className = '',
-  style,
-}: {
-  nom: string;
-  className?: string;
-  style?: React.CSSProperties;
-}) {
+export function Cutout({ nom, className = '', style }) {
   return (
     <img
       src={`/produits/${nom}.webp`}

@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import { commandesApi } from '../../api/commandesApi';
 import { useAuth } from '../../context/AuthContext';
 import { useRequete } from '../../hooks/useRequete';
-import type { EtatStrikes } from '../../types/commandes';
 import { LIBELLES_VALIDATION } from '../../i18n/libelles';
 import { Alerte, Badge, Carte, Chargement, EtatVide } from '../../components/ui';
 import {
@@ -21,7 +20,7 @@ export function StrikesSection() {
   );
 
   const marches = useMemo(() => {
-    const comptes = new Map<string, number>();
+    const comptes = new Map();
 
     for (const commande of commandes.donnees ?? []) {
       comptes.set(commande.marche_id, (comptes.get(commande.marche_id) ?? 0) + 1);
@@ -32,7 +31,7 @@ export function StrikesSection() {
 
   const cleMarches = marches.map(([marcheId]) => marcheId).join(',');
 
-  const etats = useRequete<EtatStrikes[]>(
+  const etats = useRequete(
     `strikes-fournisseur-${fournisseur?.id ?? ''}-${cleMarches}`,
     async () => {
       if (!fournisseur || !valide || !cleMarches) {

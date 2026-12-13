@@ -24,14 +24,14 @@ export function CaisseSection() {
   const stocks = useRequete('stocks-caisse', () => stockApi.listerStocks());
   const ventes = useRequete('ventes-caisse', () => stockApi.listerVentes());
 
-  const [quantites, setQuantites] = useState<Record<string, string>>({});
-  const [message, setMessage] = useState<string | null>(null);
+  const [quantites, setQuantites] = useState({});
+  const [message, setMessage] = useState(null);
 
-  const creer = useAction((lignes: { stock_id: string; quantite_kg: string }[]) =>
+  const creer = useAction((lignes) =>
     stockApi.creerVente({ lignes }),
   );
-  const confirmer = useAction((id: string) => stockApi.confirmerVente(id));
-  const annuler = useAction((id: string) => stockApi.annulerVente(id));
+  const confirmer = useAction((id) => stockApi.confirmerVente(id));
+  const annuler = useAction((id) => stockApi.annulerVente(id));
 
   const listeStocks = useMemo(
     () => stocks.donnees?.stocks ?? [],
@@ -103,7 +103,7 @@ export function CaisseSection() {
     stocks.recharger();
   }
 
-  async function annulerVente(id: string) {
+  async function annulerVente(id) {
     setMessage(null);
     const resultat = await annuler.executer(id);
 

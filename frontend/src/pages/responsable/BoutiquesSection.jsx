@@ -1,8 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { marcheApi } from '../../api/marcheApi';
 import { useAction } from '../../hooks/useAction';
 import { useRequete } from '../../hooks/useRequete';
-import type { Boutique, DonneesBoutique, StatutBoutique } from '../../types/marche';
 import { LIBELLES_STATUT_BOUTIQUE, formaterMontant } from '../../i18n/libelles';
 import { Alerte, Badge, Carte, Champ, Chargement, EtatVide } from '../../components/ui';
 import {
@@ -14,15 +13,7 @@ import {
   classesTh,
 } from '../../styles/ui';
 
-interface FormulaireBoutique {
-  numero: string;
-  nomCommerce: string;
-  loyer: string;
-  marchandId: string;
-  statut: StatutBoutique;
-}
-
-const FORMULAIRE_VIDE: FormulaireBoutique = {
+const FORMULAIRE_VIDE = {
   numero: '',
   nomCommerce: '',
   loyer: '0.00',
@@ -30,30 +21,27 @@ const FORMULAIRE_VIDE: FormulaireBoutique = {
   statut: 'libre',
 };
 
-export function BoutiquesSection({ marcheId }: { marcheId: string }) {
+export function BoutiquesSection({ marcheId }) {
   const { donnees, chargement, erreur, recharger } = useRequete(
     `boutiques-${marcheId}`,
     () => marcheApi.listerBoutiques(marcheId),
   );
-  const [formulaire, setFormulaire] = useState<FormulaireBoutique>(FORMULAIRE_VIDE);
-  const [edition, setEdition] = useState<Boutique | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [formulaire, setFormulaire] = useState(FORMULAIRE_VIDE);
+  const [edition, setEdition] = useState(null);
+  const [message, setMessage] = useState(null);
 
   const enregistrer = useAction(
-    async (id: string | null, donneesBoutique: DonneesBoutique) =>
+    async (id, donneesBoutique) =>
       id
         ? marcheApi.modifierBoutique(id, donneesBoutique)
         : marcheApi.creerBoutique(marcheId, donneesBoutique),
   );
 
-  function modifier<Cle extends keyof FormulaireBoutique>(
-    champ: Cle,
-    valeur: FormulaireBoutique[Cle],
-  ) {
+  function modifier(champ, valeur) {
     setFormulaire((precedent) => ({ ...precedent, [champ]: valeur }));
   }
 
-  function editer(boutique: Boutique) {
+  function editer(boutique) {
     setEdition(boutique);
     setFormulaire({
       numero: boutique.numero,
@@ -70,11 +58,11 @@ export function BoutiquesSection({ marcheId }: { marcheId: string }) {
     setFormulaire(FORMULAIRE_VIDE);
   }
 
-  async function soumettre(evenement: FormEvent<HTMLFormElement>) {
+  async function soumettre(evenement) {
     evenement.preventDefault();
     setMessage(null);
 
-    const donneesBoutique: DonneesBoutique = {
+    const donneesBoutique = {
       numero: formulaire.numero,
       nom_commerce: formulaire.nomCommerce || undefined,
       loyer_mensuel: formulaire.loyer,
@@ -91,7 +79,7 @@ export function BoutiquesSection({ marcheId }: { marcheId: string }) {
     }
   }
 
-  async function liberer(boutique: Boutique) {
+  async function liberer(boutique) {
     setMessage(null);
     const resultat = await enregistrer.executer(boutique.id, {
       marchand_id: null,
@@ -162,7 +150,7 @@ export function BoutiquesSection({ marcheId }: { marcheId: string }) {
               <select
                 value={formulaire.statut}
                 onChange={(evenement) =>
-                  modifier('statut', evenement.target.value as StatutBoutique)
+                  modifier('statut', evenement.target.value)
                 }
                 className={classesChamp}
               >

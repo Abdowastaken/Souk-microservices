@@ -1,24 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { messageErreur } from '../api/client';
 
-interface EtatRequete<T> {
-  donnees: T | null;
-  chargement: boolean;
-  erreur: string | null;
-}
-
 /**
  * Chargement d'une ressource avec annulation automatique.
  * `cle` identifie les paramètres : changer la clé relance la requête.
  */
-export function useRequete<T>(
-  cle: string,
-  chargeur: (signal: AbortSignal) => Promise<T>,
-) {
+export function useRequete(cle, chargeur) {
   const chargeurRef = useRef(chargeur);
   chargeurRef.current = chargeur;
 
-  const [etat, setEtat] = useState<EtatRequete<T>>({
+  const [etat, setEtat] = useState({
     donnees: null,
     chargement: true,
     erreur: null,
@@ -46,7 +37,7 @@ export function useRequete<T>(
           setEtat({ donnees, chargement: false, erreur: null });
         }
       })
-      .catch((erreur: unknown) => {
+      .catch((erreur) => {
         if (monte && !controleur.signal.aborted) {
           setEtat((precedent) => ({
             ...precedent,

@@ -1,9 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { catalogueApi } from '../../api/catalogueApi';
 import { useAction } from '../../hooks/useAction';
 import { useRequete } from '../../hooks/useRequete';
 import { useAuth } from '../../context/AuthContext';
-import type { Offre, Qualite } from '../../types/catalogue';
 import {
   LIBELLES_QUALITE,
   LIBELLES_STATUT_OFFRE,
@@ -23,16 +22,7 @@ import {
   classesTh,
 } from '../../styles/ui';
 
-interface FormulaireOffre {
-  produitId: string;
-  disponible: string;
-  minimum: string;
-  prix: string;
-  qualite: Qualite;
-  dateDisponibilite: string;
-}
-
-const FORMULAIRE_VIDE: FormulaireOffre = {
+const FORMULAIRE_VIDE = {
   produitId: '',
   disponible: '',
   minimum: '1.000',
@@ -51,21 +41,21 @@ export function OffresSection() {
     () => catalogueApi.mesOffres(),
   );
 
-  const [formulaire, setFormulaire] = useState<FormulaireOffre>(FORMULAIRE_VIDE);
-  const [edition, setEdition] = useState<Offre | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [formulaire, setFormulaire] = useState(FORMULAIRE_VIDE);
+  const [edition, setEdition] = useState(null);
+  const [message, setMessage] = useState(null);
 
   const profil = donnees?.fournisseur ?? utilisateur?.fournisseur ?? null;
   const valide = profil?.statut_validation === 'valide';
 
   const enregistrer = useAction(
-    (id: string | null, donneesOffre: Parameters<typeof catalogueApi.creerOffre>[0]) =>
+    (id, donneesOffre) =>
       id
         ? catalogueApi.modifierOffre(id, donneesOffre)
         : catalogueApi.creerOffre(donneesOffre),
   );
 
-  const statut = useAction((id: string, action: 'masquer' | 'publier' | 'retirer') =>
+  const statut = useAction((id, action) =>
     action === 'masquer'
       ? catalogueApi.masquerOffre(id)
       : action === 'publier'
@@ -86,14 +76,11 @@ export function OffresSection() {
     }
   }, [edition]);
 
-  function modifier<Cle extends keyof FormulaireOffre>(
-    champ: Cle,
-    valeur: FormulaireOffre[Cle],
-  ) {
+  function modifier(champ, valeur) {
     setFormulaire((precedent) => ({ ...precedent, [champ]: valeur }));
   }
 
-  function editer(offre: Offre) {
+  function editer(offre) {
     setEdition(offre);
     setMessage(null);
     enregistrer.reinitialiser();
@@ -104,7 +91,7 @@ export function OffresSection() {
     setFormulaire(FORMULAIRE_VIDE);
   }
 
-  async function soumettre(evenement: FormEvent<HTMLFormElement>) {
+  async function soumettre(evenement) {
     evenement.preventDefault();
     setMessage(null);
 
@@ -124,10 +111,7 @@ export function OffresSection() {
     }
   }
 
-  async function changerStatut(
-    offre: Offre,
-    action: 'masquer' | 'publier' | 'retirer',
-  ) {
+  async function changerStatut(offre, action) {
     setMessage(null);
     const resultat = await statut.executer(offre.id, action);
 
@@ -220,7 +204,7 @@ export function OffresSection() {
               <select
                 value={formulaire.qualite}
                 onChange={(evenement) =>
-                  modifier('qualite', evenement.target.value as Qualite)
+                  modifier('qualite', evenement.target.value)
                 }
                 className={classesChamp}
               >

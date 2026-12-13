@@ -5,31 +5,13 @@ import axios from 'axios';
  * Toutes les URL sont relatives à /api, résolu par la gateway Nginx.
  */
 
-const BASE_API = (import.meta.env.VITE_API_URL as string | undefined)?.replace(
-  /\/$/,
-  '',
-) ?? '/api';
+const BASE_API = import.meta.env.VITE_API_URL?.replace(/\/$/, '') ?? '/api';
 
 export const CLE_JETON = 'souk.jeton';
 export const EVENEMENT_DECONNEXION = 'souk:deconnexion';
 
-export interface CorpsErreur {
-  erreur?: string;
-  code?: string;
-  details?: Record<string, string[]>;
-}
-
 export class ErreurApi extends Error {
-  readonly statut: number;
-  readonly code?: string;
-  readonly details?: Record<string, string[]>;
-
-  constructor(
-    message: string,
-    statut: number,
-    code?: string,
-    details?: Record<string, string[]>,
-  ) {
+  constructor(message, statut, code, details) {
     super(message);
     this.name = 'ErreurApi';
     this.statut = statut;
@@ -38,7 +20,7 @@ export class ErreurApi extends Error {
   }
 }
 
-export function messageErreur(erreur: unknown): string {
+export function messageErreur(erreur) {
   if (erreur instanceof ErreurApi) {
     const premierDetail = erreur.details
       ? Object.values(erreur.details).flat()[0]
@@ -72,10 +54,10 @@ clientApi.interceptors.request.use((configuration) => {
 
 clientApi.interceptors.response.use(
   (reponse) => reponse,
-  (erreur: unknown) => {
+  (erreur) => {
     if (axios.isAxiosError(erreur)) {
       const statut = erreur.response?.status ?? 0;
-      const corps = (erreur.response?.data ?? {}) as CorpsErreur;
+      const corps = erreur.response?.data ?? {};
 
       if (statut === 401 && localStorage.getItem(CLE_JETON)) {
         localStorage.removeItem(CLE_JETON);

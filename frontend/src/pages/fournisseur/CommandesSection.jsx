@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { commandesApi } from '../../api/commandesApi';
 import { useAction } from '../../hooks/useAction';
 import { useRequete } from '../../hooks/useRequete';
-import type { Commande, StatutCommande } from '../../types/commandes';
 import {
   LIBELLES_MODE_LIVRAISON,
   LIBELLES_MODE_PAIEMENT,
@@ -19,7 +18,6 @@ import {
   Carte,
   Chargement,
   EtatVide,
-  type Ton,
 } from '../../components/ui';
 import {
   classesBoutonDanger,
@@ -30,7 +28,7 @@ import {
   classesTh,
 } from '../../styles/ui';
 
-const TON_STATUT: Record<StatutCommande, Ton> = {
+const TON_STATUT = {
   en_attente: 'alerte',
   acceptee: 'info',
   refusee: 'neutre',
@@ -43,16 +41,16 @@ const TON_STATUT: Record<StatutCommande, Ton> = {
   annulee: 'neutre',
 };
 
-const TON_PAIEMENT: Record<string, Ton> = {
+const TON_PAIEMENT = {
   non_paye: 'danger',
   partiel: 'alerte',
   paye: 'succes',
 };
 
 export function CommandesSection() {
-  const [statut, setStatut] = useState<StatutCommande | ''>('');
-  const [detailId, setDetailId] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [statut, setStatut] = useState('');
+  const [detailId, setDetailId] = useState(null);
+  const [message, setMessage] = useState(null);
 
   const { donnees, chargement, erreur, recharger } = useRequete(
     `commandes-fournisseur-${statut}`,
@@ -60,20 +58,14 @@ export function CommandesSection() {
   );
 
   const action = useAction(
-    async (
-      id: string,
-      geste: 'accepter' | 'refuser' | 'preparer' | 'expedier' | 'prete' | 'livrer',
-    ) => commandesApi.actionCommande(id, geste),
+    async (id, geste) => commandesApi.actionCommande(id, geste),
   );
-  const annulation = useAction((id: string) => commandesApi.annulerCommande(id));
+  const annulation = useAction((id) => commandesApi.annulerCommande(id));
 
   const commandes = donnees ?? [];
   const detail = commandes.find((commande) => commande.id === detailId) ?? null;
 
-  async function executer(
-    commande: Commande,
-    geste: 'accepter' | 'refuser' | 'preparer' | 'expedier' | 'prete' | 'livrer',
-  ) {
+  async function executer(commande, geste) {
     setMessage(null);
     const resultat = await action.executer(commande.id, geste);
 
@@ -85,7 +77,7 @@ export function CommandesSection() {
     }
   }
 
-  async function annuler(commande: Commande) {
+  async function annuler(commande) {
     setMessage(null);
     const resultat = await annulation.executer(commande.id);
 
@@ -95,12 +87,8 @@ export function CommandesSection() {
     }
   }
 
-  function actionsPour(commande: Commande) {
-    const boutons: Array<{
-      libelle: string;
-      geste: 'accepter' | 'refuser' | 'preparer' | 'expedier' | 'prete' | 'livrer';
-      ton: 'primaire' | 'danger' | 'secondaire';
-    }> = [];
+  function actionsPour(commande) {
+    const boutons = [];
 
     if (commande.statut === 'en_attente') {
       boutons.push(
@@ -140,12 +128,12 @@ export function CommandesSection() {
           <select
             value={statut}
             onChange={(evenement) =>
-              setStatut(evenement.target.value as StatutCommande | '')
+              setStatut(evenement.target.value)
             }
             className="rounded-lg border border-encre-300 bg-white px-3 py-2 text-sm"
           >
             <option value="">Tous les statuts</option>
-            {(Object.keys(LIBELLES_STATUT_COMMANDE) as StatutCommande[]).map(
+            {Object.keys(LIBELLES_STATUT_COMMANDE).map(
               (valeur) => (
                 <option key={valeur} value={valeur}>
                   {LIBELLES_STATUT_COMMANDE[valeur]}

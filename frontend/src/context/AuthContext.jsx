@@ -4,7 +4,6 @@ import {
   useContext,
   useEffect,
   useState,
-  type ReactNode,
 } from 'react';
 import { authApi } from '../api/authApi';
 import {
@@ -12,28 +11,13 @@ import {
   EVENEMENT_DECONNEXION,
   messageErreur,
 } from '../api/client';
-import type {
-  DonneesConnexion,
-  DonneesInscription,
-  Utilisateur,
-} from '../types/auth';
 
-interface ContexteAuth {
-  utilisateur: Utilisateur | null;
-  chargement: boolean;
-  connexion: (donnees: DonneesConnexion) => Promise<Utilisateur>;
-  inscription: (donnees: DonneesInscription) => Promise<Utilisateur>;
-  deconnexion: () => void;
-  rafraichirProfil: () => Promise<void>;
-  erreurChargement: string | null;
-}
+const Contexte = createContext(null);
 
-const Contexte = createContext<ContexteAuth | null>(null);
-
-export function AuthProvider({ children }: { children: ReactNode }) {
-  const [utilisateur, setUtilisateur] = useState<Utilisateur | null>(null);
+export function AuthProvider({ children }) {
+  const [utilisateur, setUtilisateur] = useState(null);
   const [chargement, setChargement] = useState(true);
-  const [erreurChargement, setErreurChargement] = useState<string | null>(null);
+  const [erreurChargement, setErreurChargement] = useState(null);
 
   useEffect(() => {
     const jeton = localStorage.getItem(CLE_JETON);
@@ -52,7 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setUtilisateur(profil);
         }
       })
-      .catch((erreur: unknown) => {
+      .catch((erreur) => {
         if (monte) {
           localStorage.removeItem(CLE_JETON);
           setUtilisateur(null);
@@ -82,7 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const connexion = useCallback(async (donnees: DonneesConnexion) => {
+  const connexion = useCallback(async (donnees) => {
     const reponse = await authApi.connexion(donnees);
     localStorage.setItem(CLE_JETON, reponse.jeton);
     setUtilisateur(reponse.utilisateur);
@@ -97,7 +81,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void authApi.deconnexion().catch(() => undefined);
   }, []);
 
-  const inscription = useCallback(async (donnees: DonneesInscription) => {
+  const inscription = useCallback(async (donnees) => {
     const reponse = await authApi.inscription(donnees);
     return reponse.utilisateur;
   }, []);
@@ -124,7 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function useAuth(): ContexteAuth {
+export function useAuth() {
   const contexte = useContext(Contexte);
 
   if (!contexte) {

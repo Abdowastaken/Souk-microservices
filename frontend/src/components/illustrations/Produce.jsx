@@ -1,9 +1,6 @@
-import type { CSSProperties } from 'react';
-
 /** Illustrations vectorielles originales (aucune image externe). */
-type P = { className?: string; style?: CSSProperties };
 
-export function Tomate({ className, style }: P) {
+export function Tomate({ className, style }) {
   return (
     <svg viewBox="0 0 120 120" className={className} style={style} aria-hidden="true">
       <ellipse cx="60" cy="68" rx="50" ry="45" fill="#e63b2e" />
@@ -20,7 +17,7 @@ export function Tomate({ className, style }: P) {
   );
 }
 
-export function Poivron({ className, style }: P) {
+export function Poivron({ className, style }) {
   return (
     <svg viewBox="0 0 120 130" className={className} style={style} aria-hidden="true">
       <path d="M28 40c-10 30-4 70 14 82 10 6 26 6 36 0 18-12 24-52 14-82-8-14-22-12-32-6-10-6-24-8-32 6z" fill="#f2711a" />
@@ -32,7 +29,7 @@ export function Poivron({ className, style }: P) {
   );
 }
 
-export function Orange({ className, style }: P) {
+export function Orange({ className, style }) {
   return (
     <svg viewBox="0 0 100 100" className={className} style={style} aria-hidden="true">
       <circle cx="50" cy="54" r="40" fill="#ff9a1f" />
@@ -48,7 +45,7 @@ export function Orange({ className, style }: P) {
   );
 }
 
-export function Brocoli({ className, style }: P) {
+export function Brocoli({ className, style }) {
   return (
     <svg viewBox="0 0 120 120" className={className} style={style} aria-hidden="true">
       <path d="M52 70h16l6 42H46z" fill="#9fcc6a" />
@@ -61,7 +58,7 @@ export function Brocoli({ className, style }: P) {
   );
 }
 
-export function Carotte({ className, style }: P) {
+export function Carotte({ className, style }) {
   return (
     <svg viewBox="0 0 60 140" className={className} style={style} aria-hidden="true">
       <path d="M12 40c0-8 36-8 36 0 0 30-14 84-18 96C26 124 12 70 12 40z" fill="#ff8f3a" />
@@ -71,7 +68,7 @@ export function Carotte({ className, style }: P) {
   );
 }
 
-export function Feuille({ className, style }: P) {
+export function Feuille({ className, style }) {
   return (
     <svg viewBox="0 0 80 80" className={className} style={style} aria-hidden="true">
       <path d="M8 72C6 30 34 6 72 8c2 38-22 66-64 64z" fill="#5f9a33" />
@@ -80,7 +77,7 @@ export function Feuille({ className, style }: P) {
   );
 }
 
-export function Citron({ className, style }: P) {
+export function Citron({ className, style }) {
   return (
     <svg viewBox="0 0 120 80" className={className} style={style} aria-hidden="true">
       <path d="M6 42C16 14 46 6 70 8c20 2 40 14 46 34-6 20-26 30-46 30C46 74 16 70 6 42z" fill="#f4d23a" />
@@ -91,15 +88,15 @@ export function Citron({ className, style }: P) {
 }
 
 /** Pile de produits du marché, utilisée en héros et dans les panneaux d'authentification. */
-export function PileDeMarche({ className }: { className?: string }) {
+export function PileDeMarche({ className }) {
   return (
     <div className={`relative ${className ?? ''}`} aria-hidden="true">
-      <Brocoli className="absolute bottom-[18%] right-[4%] w-[34%] flotte" style={{ '--r': '6deg', animationDelay: '.4s' } as CSSProperties} />
-      <Poivron className="absolute bottom-[28%] left-[30%] z-10 w-[38%] flotte" style={{ '--r': '-4deg', animationDelay: '1s' } as CSSProperties} />
-      <Carotte className="absolute bottom-[26%] left-[8%] w-[12%] rotate-[-24deg] flotte" style={{ '--r': '-24deg', animationDelay: '.2s' } as CSSProperties} />
-      <Tomate className="absolute bottom-[6%] left-[12%] z-20 w-[34%] flotte" style={{ animationDelay: '.7s' } as CSSProperties} />
-      <Tomate className="absolute bottom-[4%] left-[44%] z-20 w-[28%] flotte" style={{ animationDelay: '1.4s' } as CSSProperties} />
-      <Orange className="absolute bottom-[8%] right-[6%] z-10 w-[26%] flotte" style={{ animationDelay: '.1s' } as CSSProperties} />
+      <Brocoli className="absolute bottom-[18%] right-[4%] w-[34%] flotte" style={{ '--r': '6deg', animationDelay: '.4s' }} />
+      <Poivron className="absolute bottom-[28%] left-[30%] z-10 w-[38%] flotte" style={{ '--r': '-4deg', animationDelay: '1s' }} />
+      <Carotte className="absolute bottom-[26%] left-[8%] w-[12%] rotate-[-24deg] flotte" style={{ '--r': '-24deg', animationDelay: '.2s' }} />
+      <Tomate className="absolute bottom-[6%] left-[12%] z-20 w-[34%] flotte" style={{ animationDelay: '.7s' }} />
+      <Tomate className="absolute bottom-[4%] left-[44%] z-20 w-[28%] flotte" style={{ animationDelay: '1.4s' }} />
+      <Orange className="absolute bottom-[8%] right-[6%] z-10 w-[26%] flotte" style={{ animationDelay: '.1s' }} />
       <Feuille className="absolute left-[2%] top-[22%] w-[14%] rotate-[-20deg]" />
       <Feuille className="absolute right-[10%] top-[10%] w-[10%] rotate-[40deg]" />
     </div>
