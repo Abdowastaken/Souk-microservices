@@ -2,30 +2,43 @@ import js from '@eslint/js';
 import globals from 'globals';
 import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
-import tseslint from 'typescript-eslint';
 
-export default tseslint.config(
+export default [
   { ignores: ['dist', 'node_modules'] },
   {
-    extends: [js.configs.recommended, ...tseslint.configs.recommended],
-    files: ['**/*.{ts,tsx}'],
+    files: ['**/*.{js,jsx}'],
     languageOptions: {
       ecmaVersion: 2022,
+      sourceType: 'module',
       globals: globals.browser,
+      parserOptions: {
+        ecmaFeatures: { jsx: true },
+      },
     },
     plugins: {
       'react-hooks': reactHooks,
       'react-refresh': reactRefresh,
     },
     rules: {
+      ...js.configs.recommended.rules,
       ...reactHooks.configs.recommended.rules,
+      // Sans parser TypeScript, ESLint ne voit pas les composants utilisés en JSX :
+      // on ignore donc les identifiants en majuscule (règle du template Vite JS).
+      'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
+    },
+  },
+  {
+    // Fichiers de configuration exécutés par Node (process.env…).
+    files: ['vite.config.js', 'eslint.config.js'],
+    languageOptions: {
+      globals: globals.node,
     },
   },
   {
     // Un provider de contexte exporte aussi son hook d'accès : c'est voulu,
     // le fast refresh reste correct car le hook n'est pas un composant.
-    files: ['src/context/**/*.{ts,tsx}'],
+    files: ['src/context/**/*.{js,jsx}'],
     rules: {
       'react-refresh/only-export-components': [
         'warn',
@@ -33,4 +46,4 @@ export default tseslint.config(
       ],
     },
   },
-);
+];
