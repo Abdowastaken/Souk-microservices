@@ -376,6 +376,9 @@ services:
     working_dir: /app
     environment:
       VITE_API_URL: /api
+      # Dans le conteneur, localhost désigne le conteneur lui-même : le proxy
+      # /api de Vite (accès direct sur :5173) doit viser la gateway du réseau.
+      VITE_PROXY_TARGET: http://gateway
     ports:
       - "${FRONTEND_PORT:-5173}:5173"
     volumes:

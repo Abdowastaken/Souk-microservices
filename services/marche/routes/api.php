@@ -23,6 +23,10 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('marche')->group(function () {
     Route::get('health', HealthController::class)->name('marche.health');
 
+    // Public : marchés actifs (id, nom, ville) pour le choix du marché à
+    // l'inscription d'un marchand. Déclarée avant marches/{marche}.
+    Route::get('marches/publics', [MarcheController::class, 'publics'])->name('marches.publics');
+
     // Règles d'un marché : lecture interne ou utilisateur authentifié.
     Route::get('marches/{marche}/regles', [ReglesController::class, 'montrer'])
         ->middleware('service_ou_jwt')

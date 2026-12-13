@@ -20,7 +20,7 @@ class ReclamationResource extends JsonResource
             'photo_url' => $this->photo_url,
             'statut' => $this->statut,
             'reponse_fournisseur' => $this->reponse_fournisseur,
-            'traitee_par' => $this->traitee_par,
+            'traitee_par' => $this->traitee_par === null ? null : (string) $this->traitee_par,
             'created_at' => $this->created_at?->toIso8601String(),
             'strike' => $this->whenLoaded('strike', fn () => new StrikeResource($this->strike)),
         ];
