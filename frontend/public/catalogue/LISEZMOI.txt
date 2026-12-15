@@ -1,0 +1,11 @@
+Photos réelles des produits (vignettes et cartes du catalogue marchand, bandeau de la landing).
+Elles servent d'illustration quand le fournisseur n'a pas téléversé ses propres photos.
+
+Sources (licence MIT des dépôts, images redimensionnées à 760 px max et recompressées) :
+- github.com/abhinav9444/Fruits-Vegetables-Image-Dataset
+- github.com/jscastanos/veggies
+- github.com/marcusklasson/GroceryStoreDataset  (pommes, oignons, citrons, etc.)
+
+À créditer dans le rapport : « Photos : jeux de données GitHub cités ».
+Nommage : <produit>-<n>.jpg ; la correspondance nom de produit → fichier est dans
+src/config/photosProduits.js (ajouter un produit = ajouter une photo + une ligne).

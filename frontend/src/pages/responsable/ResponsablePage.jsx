@@ -1,13 +1,17 @@
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { Alerte, Onglets } from '../../components/ui';
+import { Alerte, Chargement, Onglets } from '../../components/ui';
 import { BoutiquesSection } from './BoutiquesSection';
+const DashboardSection = lazy(() =>
+  import('./DashboardSection').then((m) => ({ default: m.DashboardSection })),
+);
 import { LoyersSection } from './LoyersSection';
 import { ReclamationsSection } from './ReclamationsSection';
 import { ReglesSection } from './ReglesSection';
 import { StrikesSection } from './StrikesSection';
 
 const ONGLETS = [
+  { cle: 'dashboard', libelle: 'Tableau de bord' },
   { cle: 'regles', libelle: 'Règles du marché' },
   { cle: 'boutiques', libelle: 'Boutiques' },
   { cle: 'loyers', libelle: 'Loyers' },
@@ -17,7 +21,7 @@ const ONGLETS = [
 
 export function ResponsablePage() {
   const { utilisateur } = useAuth();
-  const [actif, setActif] = useState('regles');
+  const [actif, setActif] = useState('dashboard');
   const marcheId = utilisateur?.marche_id ?? '';
 
   return (
@@ -41,6 +45,7 @@ export function ResponsablePage() {
         <>
           <Onglets onglets={ONGLETS} actif={actif} onChange={setActif} />
 
+          {actif === 'dashboard' ? <Suspense fallback={<Chargement />}><DashboardSection marcheId={marcheId} /></Suspense> : null}
           {actif === 'regles' ? <ReglesSection marcheId={marcheId} /> : null}
           {actif === 'boutiques' ? (
             <BoutiquesSection marcheId={marcheId} />

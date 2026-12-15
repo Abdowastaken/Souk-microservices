@@ -12,11 +12,14 @@ import {
   formaterMontant,
 } from '../../i18n/libelles';
 import { Alerte, Badge, Carte, Champ, Chargement, EtatVide } from '../../components/ui';
+import { ChampPhotosOffre, VignetteOffre } from '../../components/PhotosOffre';
+import { ecrirePhotos, lirePhotos } from '../../services/photosOffres';
 import {
   classesBoutonDanger,
   classesBoutonPrimaire,
   classesBoutonSecondaire,
   classesChamp,
+  classesLibelle,
   classesTableau,
   classesTd,
   classesTh,
@@ -44,6 +47,8 @@ export function OffresSection() {
   const [formulaire, setFormulaire] = useState(FORMULAIRE_VIDE);
   const [edition, setEdition] = useState(null);
   const [message, setMessage] = useState(null);
+  const [photos, setPhotos] = useState([]);
+  const [alertePhotos, setAlertePhotos] = useState(null);
 
   const profil = donnees?.fournisseur ?? utilisateur?.fournisseur ?? null;
   const valide = profil?.statut_validation === 'valide';
@@ -73,6 +78,7 @@ export function OffresSection() {
         qualite: edition.qualite,
         dateDisponibilite: edition.date_disponibilite ?? '',
       });
+      setPhotos(lirePhotos(edition.id));
     }
   }, [edition]);
 
@@ -83,12 +89,14 @@ export function OffresSection() {
   function editer(offre) {
     setEdition(offre);
     setMessage(null);
+    setAlertePhotos(null);
     enregistrer.reinitialiser();
   }
 
   function reinitialiser() {
     setEdition(null);
     setFormulaire(FORMULAIRE_VIDE);
+    setPhotos([]);
   }
 
   async function soumettre(evenement) {
@@ -105,6 +113,11 @@ export function OffresSection() {
     });
 
     if (resultat) {
+      // Photos : enregistrées localement (le backend ne gère pas encore les fichiers).
+      const offreId = edition?.id ?? resultat.id;
+      const sauvegarde = offreId ? ecrirePhotos(offreId, photos) : { ok: true };
+
+      setAlertePhotos(sauvegarde.ok ? null : sauvegarde.erreur);
       setMessage(edition ? 'Offre mise à jour.' : 'Offre publiée.');
       reinitialiser();
       recharger();
@@ -226,6 +239,24 @@ export function OffresSection() {
             </Champ>
           </div>
 
+          {alertePhotos ? <Alerte ton="alerte">{alertePhotos}</Alerte> : null}
+
+          <div>
+            <span className={classesLibelle}>Photos de l’offre</span>
+            <div className="mt-1">
+              <ChampPhotosOffre
+                photos={photos}
+                onChange={setPhotos}
+                nomProduit={
+                  (produits.donnees ?? []).find((p) => String(p.id) === String(formulaire.produitId))?.nom
+                }
+              />
+            </div>
+            <span className="mt-1 block text-xs text-encre-500">
+              Le marchand les voit dans le catalogue. Première photo = photo principale.
+            </span>
+          </div>
+
           <div className="flex flex-wrap gap-2">
             <button
               type="submit"
@@ -265,6 +296,7 @@ export function OffresSection() {
             <table className={classesTableau}>
               <thead>
                 <tr>
+                  <th className={classesTh}>Photo</th>
                   <th className={classesTh}>Produit</th>
                   <th className={classesTh}>Qualité</th>
                   <th className={classesTh}>Disponible</th>
@@ -277,6 +309,9 @@ export function OffresSection() {
               <tbody className="divide-y divide-encre-100">
                 {offres.map((offre) => (
                   <tr key={offre.id}>
+                    <td className={classesTd}>
+                      <VignetteOffre offre={offre} />
+                    </td>
                     <td className={classesTd}>
                       <span className="font-medium text-encre-900">
                         {offre.produit?.nom ?? `Produit #${offre.produit_id}`}
