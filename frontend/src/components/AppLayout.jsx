@@ -2,6 +2,7 @@ import { Link, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { LIBELLES_ROLE } from '../i18n/libelles';
 import { Logo } from './Logo';
+import { ProgressionDefilement } from './Reveal';
 import { Badge } from './ui';
 
 /**
@@ -21,6 +22,7 @@ export function AppLayout() {
 
   return (
     <div className="min-h-screen">
+      <ProgressionDefilement />
       <header className="sticky top-0 z-30 border-b border-souk-900/10 bg-souk-800 text-white shadow-md">
         <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">

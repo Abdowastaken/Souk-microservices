@@ -1,12 +1,16 @@
-import { useState } from 'react';
-import { Onglets } from '../../components/ui';
+import { Suspense, lazy, useState } from 'react';
+import { Chargement, Onglets } from '../../components/ui';
 import { AbonnementsSection } from './AbonnementsSection';
+const DashboardSection = lazy(() =>
+  import('./DashboardSection').then((m) => ({ default: m.DashboardSection })),
+);
 import { FournisseursSection } from './FournisseursSection';
 import { MarchesSection } from './MarchesSection';
 import { ResponsablesSection } from './ResponsablesSection';
 import { UtilisateursSection } from './UtilisateursSection';
 
 const ONGLETS = [
+  { cle: 'dashboard', libelle: 'Tableau de bord' },
   { cle: 'marches', libelle: 'Marchés & abonnements' },
   { cle: 'responsables', libelle: 'Responsables' },
   { cle: 'fournisseurs', libelle: 'Fournisseurs' },
@@ -14,7 +18,7 @@ const ONGLETS = [
 ];
 
 export function AdminPage() {
-  const [actif, setActif] = useState('marches');
+  const [actif, setActif] = useState('dashboard');
 
   return (
     <div className="space-y-5">
@@ -28,6 +32,7 @@ export function AdminPage() {
 
       <Onglets onglets={ONGLETS} actif={actif} onChange={setActif} />
 
+      {actif === 'dashboard' ? <Suspense fallback={<Chargement />}><DashboardSection /></Suspense> : null}
       {actif === 'marches' ? (
         <div className="space-y-5">
           <MarchesSection />

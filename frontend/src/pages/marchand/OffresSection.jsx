@@ -12,6 +12,10 @@ import {
   totalLignes,
 } from '../../i18n/libelles';
 import { Alerte, Badge, Carte, Champ, Chargement, EtatVide } from '../../components/ui';
+import { Reveal } from '../../components/Reveal';
+import { VignetteOffre } from '../../components/PhotosOffre';
+import { NIVEAUX_QUALITE, TRIS_OFFRES, repartitionQualite, trierOffres } from '../../lib/qualite';
+import { CarteOffre, Etoiles } from './CarteOffre';
 import {
   classesBoutonDanger,
   classesBoutonPrimaire,
@@ -34,6 +38,8 @@ export function OffresSection() {
   const [adresse, setAdresse] = useState('');
   const [erreurPanier, setErreurPanier] = useState(null);
   const [message, setMessage] = useState(null);
+  const [vue, setVue] = useState('cartes');
+  const [tri, setTri] = useState('qualite');
 
   const produits = useRequete('produits-marchand', () =>
     catalogueApi.listerProduits(),
@@ -167,7 +173,13 @@ export function OffresSection() {
     }
   }
 
-  const listeOffres = offres.donnees ?? [];
+  const listeOffres = useMemo(() => offres.donnees ?? [], [offres.donnees]);
+  const listeTriee = useMemo(() => trierOffres(listeOffres, tri), [listeOffres, tri]);
+  const repartition = useMemo(() => repartitionQualite(listeOffres), [listeOffres]);
+  const rangs = useMemo(
+    () => new Map(listeTriee.map((offre, i) => [offre.id, i + 1])),
+    [listeTriee],
+  );
 
   return (
     <div className="space-y-5">
@@ -231,10 +243,123 @@ export function OffresSection() {
         ) : null}
 
         {listeOffres.length > 0 ? (
+          <div className="mt-4 flex flex-wrap items-end justify-between gap-3 border-t border-encre-100 pt-4">
+            <div className="flex flex-wrap items-end gap-3">
+              <Champ libelle="Classer par">
+                <select
+                  value={tri}
+                  onChange={(evenement) => setTri(evenement.target.value)}
+                  className={classesChamp}
+                >
+                  {TRIS_OFFRES.map((option) => (
+                    <option key={option.cle} value={option.cle}>
+                      {option.libelle}
+                    </option>
+                  ))}
+                </select>
+              </Champ>
+              <div className="flex flex-wrap gap-2 pb-0.5" aria-label="Répartition par qualité">
+                {repartition.map((niveau) => (
+                  <span
+                    key={niveau.cle}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-encre-200 bg-white px-3 py-1.5 text-xs font-semibold text-encre-700"
+                  >
+                    <span className="text-terre-500"><Etoiles qualite={niveau.cle} /></span>
+                    {LIBELLES_QUALITE[niveau.cle]} · {niveau.total}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <div role="tablist" aria-label="Affichage des offres" className="flex gap-1 rounded-lg border border-encre-200 bg-white p-1">
+              {[
+                ['cartes', 'Cartes & photos'],
+                ['tableau', 'Tableau'],
+              ].map(([cle, libelle]) => (
+                <button
+                  key={cle}
+                  type="button"
+                  role="tab"
+                  aria-selected={vue === cle}
+                  onClick={() => setVue(cle)}
+                  className={`rounded-md px-3 py-1.5 text-sm font-semibold transition ${
+                    vue === cle ? 'bg-souk-700 text-white shadow-sm' : 'text-encre-600 hover:bg-souk-50'
+                  }`}
+                >
+                  {libelle}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        {listeOffres.length > 0 && vue === 'cartes' ? (
+          <div className="mt-5 space-y-8">
+            {tri === 'qualite'
+              ? NIVEAUX_QUALITE.map((niveau) => {
+                  const groupe = listeTriee.filter((offre) => offre.qualite === niveau.cle);
+
+                  if (groupe.length === 0) {
+                    return null;
+                  }
+
+                  return (
+                    <section key={niveau.cle} aria-label={`Qualité ${LIBELLES_QUALITE[niveau.cle]}`}>
+                      <Reveal className="mb-3 flex items-baseline gap-3 border-b border-encre-200 pb-2">
+                        <h3 className="font-display text-xl font-bold text-souk-900">
+                          <span className="mr-2 text-terre-500"><Etoiles qualite={niveau.cle} /></span>
+                          {LIBELLES_QUALITE[niveau.cle]}
+                        </h3>
+                        <p className="text-xs text-encre-500">
+                          {niveau.resume} · {groupe.length} offre{groupe.length > 1 ? 's' : ''}
+                        </p>
+                      </Reveal>
+                      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                        {groupe.map((offre, i) => (
+                          <Reveal key={offre.id} delai={Math.min(i, 7) * 70}>
+                            <CarteOffre
+                              offre={offre}
+                              rang={rangs.get(offre.id)}
+                              quantite={quantites[offre.id] ?? ''}
+                              onQuantite={(valeur) =>
+                                setQuantites((precedent) => ({ ...precedent, [offre.id]: valeur }))
+                              }
+                              onAjouter={() => ajouter(offre)}
+                              dansPanier={panier.some((ligne) => ligne.offre.id === offre.id)}
+                            />
+                          </Reveal>
+                        ))}
+                      </div>
+                    </section>
+                  );
+                })
+              : (
+                <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                  {listeTriee.map((offre, i) => (
+                    <Reveal key={offre.id} delai={Math.min(i, 7) * 70}>
+                      <CarteOffre
+                        offre={offre}
+                        rang={rangs.get(offre.id)}
+                        quantite={quantites[offre.id] ?? ''}
+                        onQuantite={(valeur) =>
+                          setQuantites((precedent) => ({ ...precedent, [offre.id]: valeur }))
+                        }
+                        onAjouter={() => ajouter(offre)}
+                        dansPanier={panier.some((ligne) => ligne.offre.id === offre.id)}
+                      />
+                    </Reveal>
+                  ))}
+                </div>
+              )}
+          </div>
+        ) : null}
+
+        {listeOffres.length > 0 && vue === 'tableau' ? (
           <div className="mt-3 overflow-x-auto">
             <table className={classesTableau}>
               <thead>
                 <tr>
+                  <th className={classesTh}>Rang</th>
+                  <th className={classesTh}>Photo</th>
                   <th className={classesTh}>Produit</th>
                   <th className={classesTh}>Qualité</th>
                   <th className={classesTh}>Prix / kg</th>
@@ -246,8 +371,14 @@ export function OffresSection() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-encre-100">
-                {listeOffres.map((offre) => (
+                {listeTriee.map((offre) => (
                   <tr key={offre.id}>
+                    <td className={classesTd}>
+                      <span className="font-bold text-souk-800">#{rangs.get(offre.id)}</span>
+                    </td>
+                    <td className={classesTd}>
+                      <VignetteOffre offre={offre} />
+                    </td>
                     <td className={classesTd}>
                       <span className="font-medium text-encre-900">
                         {offre.produit?.nom ?? `Produit #${offre.produit_id}`}

@@ -1,3 +1,4 @@
+import { useDansVue } from '../hooks/useDansVue';
 import { classesLibelle } from '../styles/ui';
 
 const CLASSES_TON = {
@@ -18,9 +19,17 @@ export function Badge({ children, ton = 'neutre' }) {
   );
 }
 
-export function Carte({ titre, description, actions, children }) {
+export function Carte({ titre, description, actions, children, animee = true, delai = 0, className = '' }) {
+  const [ref, vu] = useDansVue();
+
   return (
-    <section className="rounded-xl border border-encre-200/80 bg-white/90 p-5 shadow-carte backdrop-blur">
+    <section
+      ref={ref}
+      style={{ '--d': `${delai}ms` }}
+      className={`min-w-0 rounded-xl border border-encre-200/80 bg-white/90 p-5 shadow-carte backdrop-blur ${
+        animee ? `reveal ${vu ? 'visible' : ''}` : ''
+      } ${className}`}
+    >
       {titre || description || actions ? (
         <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div>

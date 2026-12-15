@@ -1,13 +1,17 @@
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { LIBELLES_VALIDATION } from '../../i18n/libelles';
-import { Alerte, Onglets } from '../../components/ui';
+import { Alerte, Chargement, Onglets } from '../../components/ui';
 import { CommandesSection } from './CommandesSection';
+const DashboardSection = lazy(() =>
+  import('./DashboardSection').then((m) => ({ default: m.DashboardSection })),
+);
 import { OffresSection } from './OffresSection';
 import { ReclamationsSection } from './ReclamationsSection';
 import { StrikesSection } from './StrikesSection';
 
 const ONGLETS = [
+  { cle: 'dashboard', libelle: 'Tableau de bord' },
   { cle: 'offres', libelle: 'Mes offres' },
   { cle: 'commandes', libelle: 'Commandes' },
   { cle: 'litiges', libelle: 'Réclamations' },
@@ -16,7 +20,7 @@ const ONGLETS = [
 
 export function FournisseurPage() {
   const { utilisateur } = useAuth();
-  const [actif, setActif] = useState('offres');
+  const [actif, setActif] = useState('dashboard');
   const fournisseur = utilisateur?.fournisseur ?? null;
 
   return (
@@ -53,6 +57,7 @@ export function FournisseurPage() {
 
       <Onglets onglets={ONGLETS} actif={actif} onChange={setActif} />
 
+      {actif === 'dashboard' ? <Suspense fallback={<Chargement />}><DashboardSection /></Suspense> : null}
       {actif === 'offres' ? <OffresSection /> : null}
       {actif === 'commandes' ? <CommandesSection /> : null}
       {actif === 'litiges' ? <ReclamationsSection /> : null}
