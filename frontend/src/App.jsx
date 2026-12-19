@@ -7,6 +7,7 @@ import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { AdminPage } from './pages/admin/AdminPage';
 import { FournisseurPage } from './pages/fournisseur/FournisseurPage';
+import { LivreurPage } from './pages/livreur/LivreurPage';
 import { MarchandPage } from './pages/marchand/MarchandPage';
 import { ResponsablePage } from './pages/responsable/ResponsablePage';
 
@@ -26,7 +27,7 @@ export default function App() {
           <Route
             element={
               <RouteProtegee
-                roles={['admin', 'responsable', 'marchand', 'fournisseur']}
+                roles={['admin', 'responsable', 'marchand', 'fournisseur', 'livreur']}
               />
             }
           >
@@ -54,6 +55,13 @@ export default function App() {
                 element={<RouteProtegee roles={['fournisseur']} />}
               >
                 <Route index element={<FournisseurPage />} />
+              </Route>
+
+              <Route
+                path="/livreur"
+                element={<RouteProtegee roles={['livreur']} />}
+              >
+                <Route index element={<LivreurPage />} />
               </Route>
             </Route>
           </Route>

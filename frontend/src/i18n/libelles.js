@@ -3,6 +3,7 @@ export const LIBELLES_ROLE = {
   responsable: 'Responsable de marché',
   marchand: 'Marchand',
   fournisseur: 'Fournisseur',
+  livreur: 'Livreur',
 };
 
 export const LIBELLES_VALIDATION = {
@@ -101,6 +102,21 @@ export const LIBELLES_STATUT_VENTE = {
   brouillon: 'Brouillon',
   confirmee: 'Confirmée',
   annulee: 'Annulée',
+};
+
+export const LIBELLES_STATUT_LIVRAISON = {
+  a_affecter: 'À affecter',
+  acceptee: 'Acceptée',
+  en_cours: 'En cours',
+  livree: 'Livrée',
+  echec: 'Échec',
+};
+
+export const LIBELLES_ACTEUR_LIVRAISON = {
+  systeme: 'Système',
+  service: 'Service',
+  livreur: 'Livreur',
+  admin: 'Administrateur',
 };
 
 export const LIBELLES_TYPE_MOUVEMENT = {

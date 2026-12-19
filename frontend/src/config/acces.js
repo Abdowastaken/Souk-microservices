@@ -7,6 +7,7 @@ export const ACCUEIL_PAR_ROLE = {
   responsable: '/responsable',
   marchand: '/marchand',
   fournisseur: '/fournisseur',
+  livreur: '/livreur',
 };
 
 export function accueilPourRole(role) {
