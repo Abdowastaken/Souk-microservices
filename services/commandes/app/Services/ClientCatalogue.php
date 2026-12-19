@@ -48,7 +48,7 @@ class ClientCatalogue
     /**
      * @return array<string, mixed>
      */
-    public function reserver(string $commandeId, string $offreId, string $quantiteKg, string $marcheId): array
+    public function reserver(string $commandeId, string $offreId, string $quantiteKg, ?string $marcheId): array
     {
         $url = $this->url('/api/catalogue/reservations');
 

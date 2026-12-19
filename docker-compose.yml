@@ -257,6 +257,27 @@ services:
       - souk
 
   # -------------------------------------------------------------------------
+  # Consommateur RabbitMQ de commandes (livraison.statut_modifie) - même image
+  # -------------------------------------------------------------------------
+  commandes-worker:
+    build:
+      context: ./services/commandes
+      dockerfile: ../../docker/php/Dockerfile
+    image: souk/commandes:local
+    container_name: souk-commandes-worker
+    restart: unless-stopped
+    command: ["php", "artisan", "rabbitmq:consommer"]
+    environment:
+      <<: *laravel-environment
+      APP_NAME: SOUK - Commandes (consommateur)
+      APP_KEY: ${APP_KEY_COMMANDES}
+      DB_DATABASE: commandes_db
+      SERVICE_NAME: commandes
+    depends_on: *laravel-dependencies
+    networks:
+      - souk
+
+  # -------------------------------------------------------------------------
   # Microservice stock-ventes — stock_ventes_db — /api/stock/*
   # -------------------------------------------------------------------------
   stock-ventes:

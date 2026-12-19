@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
  * Autorisations liées à une commande.
  *
  * - marchand : sa propre commande ;
+ * - client : ses propres commandes (client_id) ;
  * - fournisseur : les commandes de son profil fournisseur (résolu via
  *   auth-users, jamais par une jointure inter-bases) ;
  * - responsable : les commandes de son marché (claim JWT) ;
@@ -62,6 +63,17 @@ trait AccesCommande
         }
     }
 
+    protected function exigerClient(Request $request, Commande $commande): void
+    {
+        if (UtilisateurConnecte::role($request) !== 'client') {
+            throw new ConflitMetier('Action réservée au client.', 'role_insuffisant', 403);
+        }
+
+        if ($commande->client_id === null || UtilisateurConnecte::id($request) !== (string) $commande->client_id) {
+            throw new ConflitMetier('Cette commande appartient à un autre client.', 'acces_refuse', 403);
+        }
+    }
+
     protected function exigerFournisseur(Request $request, Commande $commande): void
     {
         if (UtilisateurConnecte::role($request) !== 'fournisseur') {
@@ -100,7 +112,11 @@ trait AccesCommande
             return;
         }
 
-        if ($role === 'responsable' && UtilisateurConnecte::marcheId($request) === (string) $commande->marche_id) {
+        if ($role === 'client' && $commande->client_id !== null && UtilisateurConnecte::id($request) === (string) $commande->client_id) {
+            return;
+        }
+
+        if ($role === 'responsable' && $commande->marche_id !== null && UtilisateurConnecte::marcheId($request) === (string) $commande->marche_id) {
             return;
         }
 
