@@ -180,7 +180,7 @@ class ServiceCommandes
                     (string) $commande->id,
                     (string) $ligne->offre_id,
                     (string) $ligne->quantite_kg,
-                    (string) $commande->marche_id,
+                    $commande->marche_id !== null ? (string) $commande->marche_id : null,
                 );
             }
         } catch (\Throwable $exception) {
@@ -197,7 +197,11 @@ class ServiceCommandes
             throw $exception;
         }
 
-        return $commande->fresh(['lignes', 'livraison', 'paiements', 'reclamations']);
+        $commande = $commande->fresh(['lignes', 'livraison', 'paiements', 'reclamations']);
+
+        app(EvenementsClient::class)->acceptee($commande);
+
+        return $commande;
     }
 
     public function refuser(Commande $commande): Commande
@@ -216,7 +220,11 @@ class ServiceCommandes
 
         $commande->update(['statut' => 'refusee']);
 
-        return $commande->fresh(['lignes', 'livraison', 'paiements', 'reclamations']);
+        $commande = $commande->fresh(['lignes', 'livraison', 'paiements', 'reclamations']);
+
+        app(EvenementsClient::class)->annulee($commande);
+
+        return $commande;
     }
 
     /**
@@ -314,7 +322,11 @@ class ServiceCommandes
         if ($commande->statut === 'en_attente') {
             $commande->update(['statut' => 'annulee']);
 
-            return $commande->fresh(['lignes', 'livraison', 'paiements', 'reclamations']);
+            $commande = $commande->fresh(['lignes', 'livraison', 'paiements', 'reclamations']);
+
+            app(EvenementsClient::class)->annulee($commande);
+
+            return $commande;
         }
 
         if (! $parFournisseur) {
@@ -331,7 +343,11 @@ class ServiceCommandes
 
         $commande->update(['statut' => 'annulee']);
 
-        return $commande->fresh(['lignes', 'livraison', 'paiements', 'reclamations']);
+        $commande = $commande->fresh(['lignes', 'livraison', 'paiements', 'reclamations']);
+
+        app(EvenementsClient::class)->annulee($commande);
+
+        return $commande;
     }
 
     /**

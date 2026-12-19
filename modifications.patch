@@ -1,0 +1,379 @@
+diff --git a/database/liquibase/master-commandes_db.xml b/database/liquibase/master-commandes_db.xml
+index 0f9968c..a8f6456 100644
+--- a/database/liquibase/master-commandes_db.xml
++++ b/database/liquibase/master-commandes_db.xml
+@@ -12,5 +12,8 @@
+     <include file="changelogs/commandes_db/005-reclamations.sql" relativeToChangelogFile="true"/>
+     <include file="changelogs/commandes_db/006-strikes.sql" relativeToChangelogFile="true"/>
+     <include file="changelogs/commandes_db/007-suspensions.sql" relativeToChangelogFile="true"/>
++    <include file="changelogs/commandes_db/008-paniers.sql" relativeToChangelogFile="true"/>
++    <include file="changelogs/commandes_db/009-commandes-client.sql" relativeToChangelogFile="true"/>
++    <include file="changelogs/commandes_db/010-evenements-traites.sql" relativeToChangelogFile="true"/>
+ 
+ </databaseChangeLog>
+diff --git a/docker-compose.yml b/docker-compose.yml
+index 6c58f3d..7bbca13 100644
+--- a/docker-compose.yml
++++ b/docker-compose.yml
+@@ -256,6 +256,27 @@ services:
+     networks:
+       - souk
+ 
++  # -------------------------------------------------------------------------
++  # Consommateur RabbitMQ de commandes (livraison.statut_modifie) - même image
++  # -------------------------------------------------------------------------
++  commandes-worker:
++    build:
++      context: ./services/commandes
++      dockerfile: ../../docker/php/Dockerfile
++    image: souk/commandes:local
++    container_name: souk-commandes-worker
++    restart: unless-stopped
++    command: ["php", "artisan", "rabbitmq:consommer"]
++    environment:
++      <<: *laravel-environment
++      APP_NAME: SOUK - Commandes (consommateur)
++      APP_KEY: ${APP_KEY_COMMANDES}
++      DB_DATABASE: commandes_db
++      SERVICE_NAME: commandes
++    depends_on: *laravel-dependencies
++    networks:
++      - souk
++
+   # -------------------------------------------------------------------------
+   # Microservice stock-ventes — stock_ventes_db — /api/stock/*
+   # -------------------------------------------------------------------------
+diff --git a/frontend/src/App.jsx b/frontend/src/App.jsx
+index 965db6f..71fe8b0 100644
+--- a/frontend/src/App.jsx
++++ b/frontend/src/App.jsx
+@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+ import { AppLayout } from './components/AppLayout';
+ import { RouteProtegee } from './components/ProtectedRoute';
+ import { AuthProvider } from './context/AuthContext';
++import { PanierProvider } from './context/PanierContext';
+ import { LandingPage } from './pages/public/LandingPage';
+ import { LoginPage } from './pages/LoginPage';
+ import { RegisterPage } from './pages/RegisterPage';
+@@ -9,6 +10,10 @@ import { AdminPage } from './pages/admin/AdminPage';
+ import { FournisseurPage } from './pages/fournisseur/FournisseurPage';
+ import { MarchandPage } from './pages/marchand/MarchandPage';
+ import { ResponsablePage } from './pages/responsable/ResponsablePage';
++import { DetailCommandeClientPage } from './pages/client/DetailCommandeClientPage';
++import { HistoriqueCommandesPage } from './pages/client/HistoriqueCommandesPage';
++import { PanierPage } from './pages/client/PanierPage';
++import { ValidationCommandePage } from './pages/client/ValidationCommandePage';
+ 
+ /**
+  * Arborescence de navigation et gardes de rôle.
+@@ -18,6 +23,7 @@ export default function App() {
+   return (
+     <BrowserRouter>
+       <AuthProvider>
++        <PanierProvider>
+         <Routes>
+           <Route path="/login" element={<LoginPage />} />
+           <Route path="/register" element={<RegisterPage />} />
+@@ -58,8 +64,19 @@ export default function App() {
+             </Route>
+           </Route>
+ 
++          {/* Espace client : panier, tunnel de validation et historique (SOUK-38/39). */}
++          <Route element={<RouteProtegee roles={['client']} />}>
++            <Route element={<AppLayout />}>
++              <Route path="/client/panier" element={<PanierPage />} />
++              <Route path="/client/commander" element={<ValidationCommandePage />} />
++              <Route path="/client/commandes" element={<HistoriqueCommandesPage />} />
++              <Route path="/client/commandes/:id" element={<DetailCommandeClientPage />} />
++            </Route>
++          </Route>
++
+           <Route path="*" element={<Navigate to="/" replace />} />
+         </Routes>
++        </PanierProvider>
+       </AuthProvider>
+     </BrowserRouter>
+   );
+diff --git a/services/commandes/app/Http/Controllers/CommandeController.php b/services/commandes/app/Http/Controllers/CommandeController.php
+index dbf6196..90932be 100644
+--- a/services/commandes/app/Http/Controllers/CommandeController.php
++++ b/services/commandes/app/Http/Controllers/CommandeController.php
+@@ -18,7 +18,8 @@
+ /**
+  * Cycle de vie des commandes (/api/commandes).
+  *
+- * Le marchand crée et réceptionne, le fournisseur accepte et fait avancer la
++ * Le marchand (ou le client, via le panier) crée, le marchand réceptionne, le
++ * fournisseur accepte et fait avancer la
+  * commande, le responsable et l'admin consultent. Toutes les actions sont
+  * contrôlées par rôle et par propriété de la ressource.
+  */
+@@ -41,6 +42,7 @@ public function index(Request $request): JsonResponse
+         match (UtilisateurConnecte::role($request)) {
+             'admin' => null,
+             'marchand' => $requete->where('marchand_id', UtilisateurConnecte::id($request)),
++            'client' => $requete->where('client_id', UtilisateurConnecte::id($request)),
+             'fournisseur' => $requete->where('fournisseur_id', $this->fournisseurDuJeton($request)),
+             'responsable' => $requete->where('marche_id', (string) UtilisateurConnecte::marcheId($request)),
+             default => throw new ConflitMetier('Rôle insuffisant.', 'role_insuffisant', 403),
+@@ -138,6 +140,12 @@ public function annuler(Request $request, Commande $commande): JsonResponse
+             return $this->reponse($this->service->annuler($commande, true));
+         }
+ 
++        if ($role === 'client') {
++            $this->exigerClient($request, $commande);
++
++            return $this->reponse($this->service->annuler($commande, false));
++        }
++
+         $this->exigerMarchand($request, $commande);
+ 
+         return $this->reponse($this->service->annuler($commande, false));
+diff --git a/services/commandes/app/Http/Controllers/Concerns/AccesCommande.php b/services/commandes/app/Http/Controllers/Concerns/AccesCommande.php
+index f3f9a58..f444168 100644
+--- a/services/commandes/app/Http/Controllers/Concerns/AccesCommande.php
++++ b/services/commandes/app/Http/Controllers/Concerns/AccesCommande.php
+@@ -12,6 +12,7 @@
+  * Autorisations liées à une commande.
+  *
+  * - marchand : sa propre commande ;
++ * - client : ses propres commandes (client_id) ;
+  * - fournisseur : les commandes de son profil fournisseur (résolu via
+  *   auth-users, jamais par une jointure inter-bases) ;
+  * - responsable : les commandes de son marché (claim JWT) ;
+@@ -62,6 +63,17 @@ protected function exigerMarchand(Request $request, Commande $commande): void
+         }
+     }
+ 
++    protected function exigerClient(Request $request, Commande $commande): void
++    {
++        if (UtilisateurConnecte::role($request) !== 'client') {
++            throw new ConflitMetier('Action réservée au client.', 'role_insuffisant', 403);
++        }
++
++        if ($commande->client_id === null || UtilisateurConnecte::id($request) !== (string) $commande->client_id) {
++            throw new ConflitMetier('Cette commande appartient à un autre client.', 'acces_refuse', 403);
++        }
++    }
++
+     protected function exigerFournisseur(Request $request, Commande $commande): void
+     {
+         if (UtilisateurConnecte::role($request) !== 'fournisseur') {
+@@ -100,7 +112,11 @@ protected function exigerLecture(Request $request, Commande $commande): void
+             return;
+         }
+ 
+-        if ($role === 'responsable' && UtilisateurConnecte::marcheId($request) === (string) $commande->marche_id) {
++        if ($role === 'client' && $commande->client_id !== null && UtilisateurConnecte::id($request) === (string) $commande->client_id) {
++            return;
++        }
++
++        if ($role === 'responsable' && $commande->marche_id !== null && UtilisateurConnecte::marcheId($request) === (string) $commande->marche_id) {
+             return;
+         }
+ 
+diff --git a/services/commandes/app/Http/Resources/CommandeResource.php b/services/commandes/app/Http/Resources/CommandeResource.php
+index e1f5107..1d3fefd 100644
+--- a/services/commandes/app/Http/Resources/CommandeResource.php
++++ b/services/commandes/app/Http/Resources/CommandeResource.php
+@@ -11,10 +11,13 @@ public function toArray(Request $request): array
+     {
+         return [
+             'id' => (string) $this->id,
+-            'marchand_id' => (string) $this->marchand_id,
++            'marchand_id' => $this->marchand_id !== null ? (string) $this->marchand_id : null,
++            'client_id' => $this->client_id !== null ? (string) $this->client_id : null,
+             'fournisseur_id' => (string) $this->fournisseur_id,
+-            'marche_id' => (string) $this->marche_id,
++            'marche_id' => $this->marche_id !== null ? (string) $this->marche_id : null,
+             'mode_livraison' => $this->mode_livraison,
++            'adresse_livraison' => $this->adresse_livraison,
++            'telephone_contact' => $this->telephone_contact,
+             'date_souhaitee' => $this->date_souhaitee?->format('Y-m-d'),
+             'statut' => $this->statut,
+             'statut_paiement' => $this->statut_paiement,
+diff --git a/services/commandes/app/Models/Commande.php b/services/commandes/app/Models/Commande.php
+index a8c3184..f8eef12 100644
+--- a/services/commandes/app/Models/Commande.php
++++ b/services/commandes/app/Models/Commande.php
+@@ -7,7 +7,8 @@
+ use Illuminate\Database\Eloquent\Relations\HasOne;
+ 
+ /**
+- * Commande d'un marchand auprès d'un fournisseur unique (commandes_db.commandes).
++ * Commande d'un marchand ou d'un client auprès d'un fournisseur unique
++ * (commandes_db.commandes). Exactement un acheteur : marchand_id ou client_id.
+  * marche_id est copié à la création : aucune FK croisée entre bases.
+  */
+ class Commande extends Model
+@@ -16,9 +17,12 @@ class Commande extends Model
+ 
+     protected $fillable = [
+         'marchand_id',
++        'client_id',
+         'fournisseur_id',
+         'marche_id',
+         'mode_livraison',
++        'adresse_livraison',
++        'telephone_contact',
+         'date_souhaitee',
+         'statut',
+         'statut_paiement',
+@@ -28,6 +32,7 @@ class Commande extends Model
+     protected $casts = [
+         'id' => 'string',
+         'marchand_id' => 'string',
++        'client_id' => 'string',
+         'fournisseur_id' => 'string',
+         'marche_id' => 'string',
+         'date_souhaitee' => 'date:Y-m-d',
+diff --git a/services/commandes/app/Providers/AppServiceProvider.php b/services/commandes/app/Providers/AppServiceProvider.php
+index 378a28e..25d6233 100644
+--- a/services/commandes/app/Providers/AppServiceProvider.php
++++ b/services/commandes/app/Providers/AppServiceProvider.php
+@@ -2,6 +2,7 @@
+ 
+ namespace App\Providers;
+ 
++use App\Events\CommandeClientEvenement;
+ use App\Events\CommandeReceptionnee;
+ use App\Events\FournisseurSuspendu;
+ use App\Listeners\PublieEvenementRabbitMq;
+@@ -22,5 +23,6 @@ public function boot(): void
+         // dans bootstrap/app.php (sinon chaque événement serait publié deux fois).
+         Event::listen(CommandeReceptionnee::class, PublieEvenementRabbitMq::class);
+         Event::listen(FournisseurSuspendu::class, PublieEvenementRabbitMq::class);
++        Event::listen(CommandeClientEvenement::class, PublieEvenementRabbitMq::class);
+     }
+ }
+diff --git a/services/commandes/app/Services/ClientCatalogue.php b/services/commandes/app/Services/ClientCatalogue.php
+index 8b1be2f..af67164 100644
+--- a/services/commandes/app/Services/ClientCatalogue.php
++++ b/services/commandes/app/Services/ClientCatalogue.php
+@@ -48,7 +48,7 @@ public function offresLot(array $offreIds): array
+     /**
+      * @return array<string, mixed>
+      */
+-    public function reserver(string $commandeId, string $offreId, string $quantiteKg, string $marcheId): array
++    public function reserver(string $commandeId, string $offreId, string $quantiteKg, ?string $marcheId): array
+     {
+         $url = $this->url('/api/catalogue/reservations');
+ 
+diff --git a/services/commandes/app/Services/ServiceCommandes.php b/services/commandes/app/Services/ServiceCommandes.php
+index f7a4f48..5056400 100644
+--- a/services/commandes/app/Services/ServiceCommandes.php
++++ b/services/commandes/app/Services/ServiceCommandes.php
+@@ -180,7 +180,7 @@ public function accepter(Commande $commande): Commande
+                     (string) $commande->id,
+                     (string) $ligne->offre_id,
+                     (string) $ligne->quantite_kg,
+-                    (string) $commande->marche_id,
++                    $commande->marche_id !== null ? (string) $commande->marche_id : null,
+                 );
+             }
+         } catch (\Throwable $exception) {
+@@ -197,7 +197,11 @@ public function accepter(Commande $commande): Commande
+             throw $exception;
+         }
+ 
+-        return $commande->fresh(['lignes', 'livraison', 'paiements', 'reclamations']);
++        $commande = $commande->fresh(['lignes', 'livraison', 'paiements', 'reclamations']);
++
++        app(EvenementsClient::class)->acceptee($commande);
++
++        return $commande;
+     }
+ 
+     public function refuser(Commande $commande): Commande
+@@ -216,7 +220,11 @@ public function refuser(Commande $commande): Commande
+ 
+         $commande->update(['statut' => 'refusee']);
+ 
+-        return $commande->fresh(['lignes', 'livraison', 'paiements', 'reclamations']);
++        $commande = $commande->fresh(['lignes', 'livraison', 'paiements', 'reclamations']);
++
++        app(EvenementsClient::class)->annulee($commande);
++
++        return $commande;
+     }
+ 
+     /**
+@@ -314,7 +322,11 @@ public function annuler(Commande $commande, bool $parFournisseur): Commande
+         if ($commande->statut === 'en_attente') {
+             $commande->update(['statut' => 'annulee']);
+ 
+-            return $commande->fresh(['lignes', 'livraison', 'paiements', 'reclamations']);
++            $commande = $commande->fresh(['lignes', 'livraison', 'paiements', 'reclamations']);
++
++            app(EvenementsClient::class)->annulee($commande);
++
++            return $commande;
+         }
+ 
+         if (! $parFournisseur) {
+@@ -331,7 +343,11 @@ public function annuler(Commande $commande, bool $parFournisseur): Commande
+ 
+         $commande->update(['statut' => 'annulee']);
+ 
+-        return $commande->fresh(['lignes', 'livraison', 'paiements', 'reclamations']);
++        $commande = $commande->fresh(['lignes', 'livraison', 'paiements', 'reclamations']);
++
++        app(EvenementsClient::class)->annulee($commande);
++
++        return $commande;
+     }
+ 
+     /**
+diff --git a/services/commandes/routes/api.php b/services/commandes/routes/api.php
+index ac398af..cb9c10d 100644
+--- a/services/commandes/routes/api.php
++++ b/services/commandes/routes/api.php
+@@ -1,7 +1,9 @@
+ <?php
+ 
++use App\Http\Controllers\ClientCommandeController;
+ use App\Http\Controllers\CommandeController;
+ use App\Http\Controllers\HealthController;
++use App\Http\Controllers\PanierController;
+ use App\Http\Controllers\ReclamationController;
+ use App\Http\Controllers\StrikeController;
+ use Illuminate\Support\Facades\Route;
+@@ -15,6 +17,8 @@
+ |
+ | Rôles :
+ |  - marchand : crée une commande, réceptionne, paie, demande l'annulation ;
++|  - client : gère son panier, le valide (une commande par fournisseur),
++|    consulte son historique et annule avant acceptation ;
+ |  - fournisseur : accepte/refuse, fait avancer la commande, répond aux
+ |    réclamations, approuve une annulation après acceptation ;
+ |  - responsable : arbitre les réclamations et suspend un fournisseur sur
+@@ -57,6 +61,20 @@
+             ->middleware('role:admin,responsable')
+             ->name('fournisseurs.suspendre');
+ 
++        // Client : panier et historique (routes statiques avant {commande}).
++        Route::middleware('role:client')->prefix('panier')->group(function () {
++            Route::get('/', [PanierController::class, 'show'])->name('panier.show');
++            Route::delete('/', [PanierController::class, 'vider'])->name('panier.vider');
++            Route::post('lignes', [PanierController::class, 'ajouter'])->name('panier.ajouter');
++            Route::put('lignes/{offre}', [PanierController::class, 'modifier'])->whereNumber('offre')->name('panier.modifier');
++            Route::delete('lignes/{offre}', [PanierController::class, 'retirer'])->whereNumber('offre')->name('panier.retirer');
++            Route::post('valider', [PanierController::class, 'valider'])->name('panier.valider');
++        });
++
++        Route::get('mes-commandes', [ClientCommandeController::class, 'index'])
++            ->middleware('role:client')
++            ->name('commandes.client.index');
++
+         Route::get('{commande}', [CommandeController::class, 'show'])->name('commandes.show');
+ 
+         // Fournisseur : acceptation, refus, tunnel logistique, annulation approuvée.
+@@ -79,7 +97,7 @@
+ 
+         // Marchand ou fournisseur : le service vérifie le statut et l'approbation.
+         Route::post('{commande}/annuler', [CommandeController::class, 'annuler'])
+-            ->middleware('role:marchand,fournisseur')
++            ->middleware('role:marchand,fournisseur,client')
+             ->name('commandes.annuler');
+     });
+ });

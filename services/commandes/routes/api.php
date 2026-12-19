@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Controllers\ClientCommandeController;
 use App\Http\Controllers\CommandeController;
 use App\Http\Controllers\HealthController;
+use App\Http\Controllers\PanierController;
 use App\Http\Controllers\ReclamationController;
 use App\Http\Controllers\StrikeController;
 use Illuminate\Support\Facades\Route;
@@ -15,6 +17,8 @@ use Illuminate\Support\Facades\Route;
 |
 | Rôles :
 |  - marchand : crée une commande, réceptionne, paie, demande l'annulation ;
+|  - client : gère son panier, le valide (une commande par fournisseur),
+|    consulte son historique et annule avant acceptation ;
 |  - fournisseur : accepte/refuse, fait avancer la commande, répond aux
 |    réclamations, approuve une annulation après acceptation ;
 |  - responsable : arbitre les réclamations et suspend un fournisseur sur
@@ -57,6 +61,20 @@ Route::prefix('commandes')->group(function () {
             ->middleware('role:admin,responsable')
             ->name('fournisseurs.suspendre');
 
+        // Client : panier et historique (routes statiques avant {commande}).
+        Route::middleware('role:client')->prefix('panier')->group(function () {
+            Route::get('/', [PanierController::class, 'show'])->name('panier.show');
+            Route::delete('/', [PanierController::class, 'vider'])->name('panier.vider');
+            Route::post('lignes', [PanierController::class, 'ajouter'])->name('panier.ajouter');
+            Route::put('lignes/{offre}', [PanierController::class, 'modifier'])->whereNumber('offre')->name('panier.modifier');
+            Route::delete('lignes/{offre}', [PanierController::class, 'retirer'])->whereNumber('offre')->name('panier.retirer');
+            Route::post('valider', [PanierController::class, 'valider'])->name('panier.valider');
+        });
+
+        Route::get('mes-commandes', [ClientCommandeController::class, 'index'])
+            ->middleware('role:client')
+            ->name('commandes.client.index');
+
         Route::get('{commande}', [CommandeController::class, 'show'])->name('commandes.show');
 
         // Fournisseur : acceptation, refus, tunnel logistique, annulation approuvée.
@@ -79,7 +97,7 @@ Route::prefix('commandes')->group(function () {
 
         // Marchand ou fournisseur : le service vérifie le statut et l'approbation.
         Route::post('{commande}/annuler', [CommandeController::class, 'annuler'])
-            ->middleware('role:marchand,fournisseur')
+            ->middleware('role:marchand,fournisseur,client')
             ->name('commandes.annuler');
     });
 });

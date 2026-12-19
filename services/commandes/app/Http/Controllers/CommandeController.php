@@ -18,7 +18,8 @@ use Illuminate\Http\Request;
 /**
  * Cycle de vie des commandes (/api/commandes).
  *
- * Le marchand crée et réceptionne, le fournisseur accepte et fait avancer la
+ * Le marchand (ou le client, via le panier) crée, le marchand réceptionne, le
+ * fournisseur accepte et fait avancer la
  * commande, le responsable et l'admin consultent. Toutes les actions sont
  * contrôlées par rôle et par propriété de la ressource.
  */
@@ -41,6 +42,7 @@ class CommandeController extends Controller
         match (UtilisateurConnecte::role($request)) {
             'admin' => null,
             'marchand' => $requete->where('marchand_id', UtilisateurConnecte::id($request)),
+            'client' => $requete->where('client_id', UtilisateurConnecte::id($request)),
             'fournisseur' => $requete->where('fournisseur_id', $this->fournisseurDuJeton($request)),
             'responsable' => $requete->where('marche_id', (string) UtilisateurConnecte::marcheId($request)),
             default => throw new ConflitMetier('Rôle insuffisant.', 'role_insuffisant', 403),
@@ -136,6 +138,12 @@ class CommandeController extends Controller
             $this->exigerFournisseur($request, $commande);
 
             return $this->reponse($this->service->annuler($commande, true));
+        }
+
+        if ($role === 'client') {
+            $this->exigerClient($request, $commande);
+
+            return $this->reponse($this->service->annuler($commande, false));
         }
 
         $this->exigerMarchand($request, $commande);

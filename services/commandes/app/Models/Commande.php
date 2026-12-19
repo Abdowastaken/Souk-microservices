@@ -7,7 +7,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
- * Commande d'un marchand auprès d'un fournisseur unique (commandes_db.commandes).
+ * Commande d'un marchand ou d'un client auprès d'un fournisseur unique
+ * (commandes_db.commandes). Exactement un acheteur : marchand_id ou client_id.
  * marche_id est copié à la création : aucune FK croisée entre bases.
  */
 class Commande extends Model
@@ -16,9 +17,12 @@ class Commande extends Model
 
     protected $fillable = [
         'marchand_id',
+        'client_id',
         'fournisseur_id',
         'marche_id',
         'mode_livraison',
+        'adresse_livraison',
+        'telephone_contact',
         'date_souhaitee',
         'statut',
         'statut_paiement',
@@ -28,6 +32,7 @@ class Commande extends Model
     protected $casts = [
         'id' => 'string',
         'marchand_id' => 'string',
+        'client_id' => 'string',
         'fournisseur_id' => 'string',
         'marche_id' => 'string',
         'date_souhaitee' => 'date:Y-m-d',

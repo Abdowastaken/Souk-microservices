@@ -12,5 +12,8 @@
     <include file="changelogs/commandes_db/005-reclamations.sql" relativeToChangelogFile="true"/>
     <include file="changelogs/commandes_db/006-strikes.sql" relativeToChangelogFile="true"/>
     <include file="changelogs/commandes_db/007-suspensions.sql" relativeToChangelogFile="true"/>
+    <include file="changelogs/commandes_db/008-paniers.sql" relativeToChangelogFile="true"/>
+    <include file="changelogs/commandes_db/009-commandes-client.sql" relativeToChangelogFile="true"/>
+    <include file="changelogs/commandes_db/010-evenements-traites.sql" relativeToChangelogFile="true"/>
 
 </databaseChangeLog>
