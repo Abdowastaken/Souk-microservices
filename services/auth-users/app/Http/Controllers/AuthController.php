@@ -36,7 +36,7 @@ class AuthController extends Controller
                 'ville' => $donnees['ville'] ?? null,
                 'mot_de_passe' => $donnees['mot_de_passe'],
                 'role' => $donnees['role'],
-                'marche_id' => $donnees['role'] === 'marchand' ? $donnees['marche_id'] : null,
+                'marche_id' => in_array($donnees['role'], ['marchand', 'livreur'], true) ? $donnees['marche_id'] : null,
                 'statut' => 'actif',
             ]);
 
@@ -53,11 +53,35 @@ class AuthController extends Controller
                 ]);
             }
 
+            if ($utilisateur->role === 'client') {
+                $profil = $donnees['client'];
+
+                $utilisateur->client()->create([
+                    'quartier' => $profil['quartier'],
+                    'profession' => $profil['profession'] ?? null,
+                    'taille_foyer' => $profil['taille_foyer'] ?? null,
+                    'mode_reception_prefere' => $profil['mode_reception_prefere'],
+                    'canal_decouverte' => $profil['canal_decouverte'],
+                    'consentement_donnees' => true,
+                    'date_consentement' => now(),
+                ]);
+            }
+
+            if ($utilisateur->role === 'livreur') {
+                $profil = $donnees['livreur'];
+
+                $utilisateur->livreur()->create([
+                    'type_vehicule' => $profil['type_vehicule'],
+                    'zone_livraison' => $profil['zone_livraison'] ?? null,
+                    'statut_validation' => 'en_attente',
+                ]);
+            }
+
             return $utilisateur;
         });
 
         return response()->json([
-            'utilisateur' => new UtilisateurResource($utilisateur->load('fournisseur')),
+            'utilisateur' => new UtilisateurResource($utilisateur->load(Utilisateur::PROFILS)),
         ], 201);
     }
 
@@ -91,13 +115,13 @@ class AuthController extends Controller
             'jeton' => $jeton,
             'type_jeton' => 'Bearer',
             'expire_dans' => (int) config('jwt.ttl') * 60,
-            'utilisateur' => new UtilisateurResource($utilisateur->load('fournisseur')),
+            'utilisateur' => new UtilisateurResource($utilisateur->load(Utilisateur::PROFILS)),
         ]);
     }
 
     public function moi(Request $request): JsonResponse
     {
-        $utilisateur = Utilisateur::with('fournisseur')->find(UtilisateurConnecte::id($request));
+        $utilisateur = Utilisateur::with(Utilisateur::PROFILS)->find(UtilisateurConnecte::id($request));
 
         if (! $utilisateur) {
             return response()->json([
