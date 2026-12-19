@@ -81,7 +81,7 @@ services:
       - souk
 
   # -------------------------------------------------------------------------
-  # Liquibase — conteneur d'initialisation : applique les 5 changelogs au démarrage
+  # Liquibase — conteneur d'initialisation : applique les 6 changelogs au démarrage
   # -------------------------------------------------------------------------
   liquibase:
     image: liquibase/liquibase:4.31
@@ -91,7 +91,7 @@ services:
     command:
       - |
         set -euo pipefail
-        for db in utilisateurs_db marche_db catalogue_db commandes_db stock_ventes_db; do
+        for db in utilisateurs_db marche_db catalogue_db commandes_db stock_ventes_db livraison_db; do
           echo "==> Liquibase : application du changelog de $${db}"
           liquibase \
             --url="jdbc:mariadb://mysql:3306/$${db}" \
@@ -102,7 +102,7 @@ services:
             --log-level=INFO \
             update
         done
-        echo "==> Les 5 schémas sont à jour."
+        echo "==> Les 6 schémas sont à jour."
     environment:
       DB_USERNAME: ${DB_USERNAME:-souk}
       DB_PASSWORD: ${DB_PASSWORD:-souk_secret}
@@ -301,6 +301,50 @@ services:
       - souk
 
   # -------------------------------------------------------------------------
+  # Microservice livraison — livraison_db — /api/livraison/*
+  # -------------------------------------------------------------------------
+  livraison:
+    build:
+      context: ./services/livraison
+      dockerfile: ../../docker/php/Dockerfile
+    image: souk/livraison:local
+    container_name: souk-livraison
+    restart: unless-stopped
+    environment:
+      <<: *laravel-environment
+      APP_NAME: SOUK - Livraison
+      APP_KEY: ${APP_KEY_LIVRAISON}
+      DB_DATABASE: livraison_db
+      SERVICE_NAME: livraison
+    ports:
+      - "${LIVRAISON_PORT:-8006}:8000"
+    depends_on: *laravel-dependencies
+    healthcheck: *laravel-healthcheck
+    networks:
+      - souk
+
+  # -------------------------------------------------------------------------
+  # Consommateur RabbitMQ de livraison - même image, commande dédiée
+  # -------------------------------------------------------------------------
+  livraison-worker:
+    build:
+      context: ./services/livraison
+      dockerfile: ../../docker/php/Dockerfile
+    image: souk/livraison:local
+    container_name: souk-livraison-worker
+    restart: unless-stopped
+    command: ["php", "artisan", "rabbitmq:consommer"]
+    environment:
+      <<: *laravel-environment
+      APP_NAME: SOUK - Livraison (consommateur)
+      APP_KEY: ${APP_KEY_LIVRAISON}
+      DB_DATABASE: livraison_db
+      SERVICE_NAME: livraison
+    depends_on: *laravel-dependencies
+    networks:
+      - souk
+
+  # -------------------------------------------------------------------------
   # Observabilité — Prometheus, Grafana et exporters légers
   # -------------------------------------------------------------------------
   prometheus:
@@ -415,6 +459,8 @@ services:
       commandes:
         condition: service_started
       stock-ventes:
+        condition: service_started
+      livraison:
         condition: service_started
       frontend:
         condition: service_started
