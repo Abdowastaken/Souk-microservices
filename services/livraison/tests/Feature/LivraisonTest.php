@@ -186,7 +186,7 @@ class LivraisonTest extends TestCase
         $this->withHeaders($this->entetes('livreur', '51'))
             ->postJson('/api/livraison/livraisons/'.$livraison->id.'/livrer')
             ->assertStatus(409)
-            ->assertJsonPath('code', 'transition_invalide');
+            ->assertJsonPath('code', 'livreur_non_assigne');
 
         $this->withHeaders($livreur)
             ->postJson('/api/livraison/livraisons/'.$livraison->id.'/livrer')
