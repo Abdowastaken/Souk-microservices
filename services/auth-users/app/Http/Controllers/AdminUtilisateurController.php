@@ -21,7 +21,7 @@ class AdminUtilisateurController extends Controller
     public function index(Request $request): JsonResponse
     {
         $filtres = $request->validate([
-            'role' => ['nullable', 'in:admin,responsable,marchand,fournisseur'],
+            'role' => ['nullable', 'in:admin,responsable,marchand,fournisseur,client,livreur'],
             'statut' => ['nullable', 'in:actif,suspendu'],
             'marche_id' => ['nullable', 'integer', 'min:1'],
         ]);

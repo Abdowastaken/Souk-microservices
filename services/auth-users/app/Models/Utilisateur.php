@@ -20,6 +20,12 @@ class Utilisateur extends Model implements JWTSubject
 
     protected $table = 'utilisateurs';
 
+    /**
+     * Profils métier rattachés au compte, chargés ensemble dans les réponses
+     * d'authentification (au plus un est renseigné selon le rôle).
+     */
+    public const PROFILS = ['fournisseur', 'livreur', 'client'];
+
     protected $fillable = [
         'nom',
         'prenom',
@@ -92,6 +98,16 @@ class Utilisateur extends Model implements JWTSubject
     public function fournisseur(): HasOne
     {
         return $this->hasOne(Fournisseur::class, 'utilisateur_id');
+    }
+
+    public function livreur(): HasOne
+    {
+        return $this->hasOne(Livreur::class, 'utilisateur_id');
+    }
+
+    public function client(): HasOne
+    {
+        return $this->hasOne(Client::class, 'utilisateur_id');
     }
 
     public function getJWTIdentifier(): mixed

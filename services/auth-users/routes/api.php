@@ -4,6 +4,7 @@ use App\Http\Controllers\AdminFournisseurController;
 use App\Http\Controllers\AdminUtilisateurController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\HealthController;
+use App\Http\Controllers\LivreurValidationController;
 use App\Http\Controllers\MotDePasseController;
 use Illuminate\Support\Facades\Route;
 
@@ -34,6 +35,16 @@ Route::prefix('auth')->group(function () {
     Route::middleware('jwt')->group(function () {
         Route::get('moi', [AuthController::class, 'moi'])->name('auth.moi');
         Route::post('deconnexion', [AuthController::class, 'deconnexion'])->name('auth.deconnexion');
+    });
+
+    // Validation des livreurs : un admin traite tous les marchés, un
+    // responsable uniquement le sien (voir LivreurValidationController).
+    Route::middleware(['jwt', 'role:admin,responsable'])->group(function () {
+        Route::get('livreurs', [LivreurValidationController::class, 'index'])->name('livreurs.index');
+        Route::post('livreurs/{livreur}/valider', [LivreurValidationController::class, 'valider'])
+            ->name('livreurs.valider');
+        Route::post('livreurs/{livreur}/refuser', [LivreurValidationController::class, 'refuser'])
+            ->name('livreurs.refuser');
     });
 
     // Administration.

@@ -32,6 +32,14 @@ class UtilisateurResource extends JsonResource
                 'fournisseur',
                 fn () => $this->fournisseur ? new FournisseurResource($this->fournisseur) : null,
             ),
+            'livreur' => $this->whenLoaded(
+                'livreur',
+                fn () => $this->livreur ? new LivreurResource($this->livreur) : null,
+            ),
+            'client' => $this->whenLoaded(
+                'client',
+                fn () => $this->client ? new ClientResource($this->client) : null,
+            ),
         ];
     }
 }
