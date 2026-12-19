@@ -1,0 +1,26 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+/**
+ * Événement déjà traité (stock_ventes_db.evenements_traites).
+ * La clé primaire evenement_id assure l'idempotence des consommateurs.
+ */
+class EvenementTraite extends Model
+{
+    protected $table = 'evenements_traites';
+
+    public $timestamps = false;
+
+    protected $primaryKey = 'evenement_id';
+
+    public $incrementing = false;
+
+    protected $keyType = 'string';
+
+    protected $fillable = [
+        'evenement_id',
+    ];
+}
