@@ -66,6 +66,48 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
+  // Le jeton est partagé par tous les onglets (localStorage) : une connexion
+  // ou une déconnexion dans un autre onglet remplace la session de celui-ci.
+  // Sans cela, un onglet resté sur l'espace marchand enverrait le jeton d'un
+  // autre compte (livreur, client…) et chaque appel répondrait 403
+  // « Rôle insuffisant ». On relit donc le profil du nouveau jeton : la garde
+  // de route renvoie ensuite vers l'espace du bon rôle, ou vers /login.
+  useEffect(() => {
+    let version = 0;
+
+    const gestionnaire = (evenement) => {
+      if (evenement.key !== CLE_JETON && evenement.key !== null) {
+        return;
+      }
+
+      const courante = ++version;
+
+      if (!localStorage.getItem(CLE_JETON)) {
+        setUtilisateur(null);
+        return;
+      }
+
+      authApi
+        .moi()
+        .then((profil) => {
+          if (courante === version) {
+            setUtilisateur(profil);
+          }
+        })
+        .catch(() => {
+          if (courante === version) {
+            setUtilisateur(null);
+          }
+        });
+    };
+
+    window.addEventListener('storage', gestionnaire);
+
+    return () => {
+      window.removeEventListener('storage', gestionnaire);
+    };
+  }, []);
+
   const connexion = useCallback(async (donnees) => {
     const reponse = await authApi.connexion(donnees);
     localStorage.setItem(CLE_JETON, reponse.jeton);
