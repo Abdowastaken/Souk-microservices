@@ -3,8 +3,8 @@ import {
   LIBELLES_ACTEUR_LIVRAISON,
   LIBELLES_STATUT_LIVRAISON,
   formaterDateHeure,
+  formaterDH,
   formaterKg,
-  formaterMontant,
   montantLigne,
 } from '../i18n/libelles';
 import { TEXTES_DETAIL_LIVRAISON } from '../i18n/textes';
@@ -50,12 +50,12 @@ export function SuiviLivraison({ livraison }) {
           colonnes={[
             { cle: 'produit', libelle: T.produit, rendu: (ligne) => ligne.produit_nom ?? T.produitInconnu(ligne.produit_id) },
             { cle: 'quantite', libelle: T.quantite, alignement: 'droite', rendu: (ligne) => `${formaterKg(ligne.quantite_kg)} kg` },
-            { cle: 'prix', libelle: T.prix, alignement: 'droite', rendu: (ligne) => `${formaterMontant(ligne.prix_kg ?? ligne.prix_vente_kg)} DH` },
+            { cle: 'prix', libelle: T.prix, alignement: 'droite', rendu: (ligne) => formaterDH(ligne.prix_kg ?? ligne.prix_vente_kg) },
             {
               cle: 'montant',
               libelle: T.montant,
               alignement: 'droite',
-              rendu: (ligne) => `${formaterMontant(ligne.montant ?? montantLigne(ligne.quantite_kg, ligne.prix_kg ?? ligne.prix_vente_kg))} DH`,
+              rendu: (ligne) => formaterDH(ligne.montant ?? montantLigne(ligne.quantite_kg, ligne.prix_kg ?? ligne.prix_vente_kg)),
             },
           ]}
         />

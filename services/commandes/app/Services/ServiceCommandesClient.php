@@ -384,7 +384,24 @@ class ServiceCommandesClient
 
     public function charger(CommandeClient $commande): CommandeClient
     {
-        return $commande->fresh(['lignes', 'historique']);
+        return $this->enrichirNoms($commande->fresh(['lignes', 'historique']));
+    }
+
+    /**
+     * Complète la commande avec le nom d'affichage du marchand et du marché
+     * (attributs non persistés). Jamais bloquant : null si le service
+     * propriétaire ne répond pas.
+     */
+    public function enrichirNoms(CommandeClient $commande): CommandeClient
+    {
+        $commande->setAttribute('marchand_nom', $this->authUsers->nomMarchand(
+            $commande->marchand_id !== null ? (string) $commande->marchand_id : null,
+        ));
+        $commande->setAttribute('marche_nom', $this->marches->nomMarche(
+            $commande->marche_id !== null ? (string) $commande->marche_id : null,
+        ));
+
+        return $commande;
     }
 
     /**

@@ -4,7 +4,7 @@ import { AlertTriangle, Banknote, ClipboardList, Receipt, ShoppingBasket, Truck 
 import { commandesApi } from '../../api/commandesApi';
 import { stockApi } from '../../api/stockApi';
 import { useRequete } from '../../hooks/useRequete';
-import { LIBELLES_STATUT_COMMANDE, formaterDH, formaterNombre } from '../../i18n/libelles';
+import { LIBELLES_STATUT_COMMANDE, formaterDH, formaterKg, formaterNombre } from '../../i18n/libelles';
 import { TEXTES_DASHBOARD } from '../../i18n/textes';
 import { MOIS_PAR_DEFAUT, fusionnerSeries, lireSerie, lireTotal, traduireLibelles, variationMensuelle } from '../../lib/statistiques';
 import { Button, StatCard } from '../../components/ui';
@@ -13,7 +13,7 @@ import { DernieresCommandes, EnteteDashboard, GrapheStat, GrilleGraphes, GrilleS
 
 const T = TEXTES_DASHBOARD.marchand;
 const S = TEXTES_DASHBOARD.series;
-const formatKg = (v) => `${formaterNombre(v)} kg`;
+const formatKg = (v) => `${formaterKg(v)} kg`;
 
 /** Tableau de bord marchand : GET /stock/statistiques et /commandes/statistiques (ses commandes). */
 export function DashboardSection() {

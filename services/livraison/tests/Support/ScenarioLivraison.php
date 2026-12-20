@@ -34,6 +34,7 @@ trait ScenarioLivraison
             'cache.default' => 'array',
             'souk.service_token' => 'jeton-test',
             'livraison.delai_offre_s' => 30,
+            'livraison.delai_recherche_s' => 0,
             'livraison.max_offres' => 5,
             'livraison.position_peremption_s' => 120,
             'livraison.rayon_proche_m' => 100,

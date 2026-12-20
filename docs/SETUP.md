@@ -155,13 +155,22 @@ cd frontend; npm run build; npm run lint
 
 ## Données de démonstration
 
+Dans `.env`, conserver les délais de dispatch confortables pour les démos (voir `.env.example`) :
+
+```env
+DELAI_OFFRE_S=180
+DELAI_RECHERCHE_S=180
+POSITION_PEREMPTION_S=600
+```
+
 Après un premier démarrage (ou un `docker compose down -v`), seeder dans cet ordre —
 les identifiants inter-services sont figés :
 
 ```powershell
-docker compose exec auth-users php artisan db:seed --force
-docker compose exec marche     php artisan db:seed --force
-docker compose exec catalogue  php artisan db:seed --force
+docker compose exec auth-users    php artisan db:seed --force
+docker compose exec marche        php artisan db:seed --force
+docker compose exec catalogue     php artisan db:seed --force
+docker compose exec stock-ventes  php artisan db:seed --force
 ```
 
 | Compte          | Téléphone                   | Rôle          |
@@ -170,6 +179,15 @@ docker compose exec catalogue  php artisan db:seed --force
 | Responsable     | `0600000002`                | `responsable` |
 | Marchands       | `0600000003` / `0600000004` | `marchand`    |
 | Fournisseurs    | `0600000005` / `0600000006` | `fournisseur` |
+
+Marché 2 (Rabat) :
+
+| Compte            | Email                   | Téléphone     | Rôle          | Marché | Validation      |
+| ----------------- | ----------------------- | ------------- | ------------- | ------ | --------------- |
+| Responsable 2     | `responsable2@souk.ma`  | `0600000012`  | `responsable` | 2      | actif           |
+| Marchand 3        | `marchand3@souk.ma`     | `0600000013`  | `marchand`    | 2      | actif           |
+| Marchand 4        | `marchand4@souk.ma`     | `0600000014`  | `marchand`    | 2      | actif           |
+| Livreur 3         | `livreur3@souk.ma`      | `0600000015`  | `livreur`     | 2      | `valide` (moto) |
 
 Mot de passe commun : `MotDePasse123!`. Détail des endpoints et règles : `AGENTS.md` §6.
 

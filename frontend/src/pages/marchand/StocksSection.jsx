@@ -5,7 +5,7 @@ import { useRequete } from '../../hooks/useRequete';
 import {
   formaterDateHeure,
   formaterKg,
-  formaterMontant,
+  formaterPrixKg,
 } from '../../i18n/libelles';
 import { Alerte, Badge, Carte, Champ, Chargement, EtatVide } from '../../components/ui';
 import {
@@ -153,7 +153,7 @@ export function StocksSection() {
                       {formaterKg(stock.quantite_kg)} kg
                     </td>
                     <td className={classesTd}>
-                      {formaterMontant(stock.prix_vente_kg)}
+                      {formaterPrixKg(stock.prix_vente_kg)}
                     </td>
                     <td className={classesTd}>
                       {formaterKg(stock.seuil_alerte_kg)} kg

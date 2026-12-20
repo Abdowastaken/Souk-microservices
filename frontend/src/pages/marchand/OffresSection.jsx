@@ -6,8 +6,9 @@ import { useRequete } from '../../hooks/useRequete';
 import {
   LIBELLES_QUALITE,
   dateDuJour,
+  formaterDH,
   formaterKg,
-  formaterMontant,
+  formaterPrixKg,
   montantLigne,
   totalLignes,
 } from '../../i18n/libelles';
@@ -164,7 +165,7 @@ export function OffresSection() {
 
     if (resultat) {
       setMessage(
-        `Commande #${resultat.id} envoyée au fournisseur pour ${formaterMontant(resultat.montant_total)}.`,
+        `Commande #${resultat.id} envoyée au fournisseur pour ${formaterDH(resultat.montant_total)}.`,
       );
       viderPanier();
       setAdresse('');
@@ -387,7 +388,7 @@ export function OffresSection() {
                     <td className={classesTd}>
                       <Badge ton="neutre">{LIBELLES_QUALITE[offre.qualite]}</Badge>
                     </td>
-                    <td className={classesTd}>{formaterMontant(offre.prix_kg)}</td>
+                    <td className={classesTd}>{formaterPrixKg(offre.prix_kg)}</td>
                     <td className={classesTd}>
                       {formaterKg(offre.quantite_disponible_kg)} kg
                     </td>
@@ -408,7 +409,7 @@ export function OffresSection() {
                           }))
                         }
                         className={`w-24 ${classesChampCompact}`}
-                        placeholder="0.000"
+                        placeholder="0"
                       />
                     </td>
                     <td className={classesTd}>
@@ -475,10 +476,10 @@ export function OffresSection() {
                         {formaterKg(ligne.quantite)} kg
                       </td>
                       <td className={classesTd}>
-                        {formaterMontant(ligne.offre.prix_kg)}
+                        {formaterPrixKg(ligne.offre.prix_kg)}
                       </td>
                       <td className={classesTd}>
-                        {formaterMontant(
+                        {formaterDH(
                           montantLigne(ligne.quantite, ligne.offre.prix_kg),
                         )}
                       </td>
@@ -501,7 +502,7 @@ export function OffresSection() {
                     </td>
                     <td className={classesTd} colSpan={2}>
                       <span className="font-semibold text-encre-900">
-                        {formaterMontant(total)}
+                        {formaterDH(total)}
                       </span>
                     </td>
                   </tr>

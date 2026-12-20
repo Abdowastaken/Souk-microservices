@@ -7,6 +7,7 @@ import {
   LIBELLES_STATUT_RECLAMATION,
   formaterDateHeure,
   formaterKg,
+  formaterPourcentage,
 } from '../../i18n/libelles';
 import { Alerte, Badge, Carte, Champ, Chargement, EtatVide } from '../../components/ui';
 import {
@@ -152,7 +153,7 @@ export function ReclamationsSection() {
                               : 'text-encre-600'
                           }
                         >
-                          {formaterKg(reclamation.ecart_pct, 2)} %
+                          {formaterPourcentage(reclamation.ecart_pct)}
                         </span>
                       </td>
                       <td className={classesTd}>
@@ -227,7 +228,7 @@ export function ReclamationsSection() {
                   Écart constaté
                 </p>
                 <p className="mt-1 font-semibold text-encre-900">
-                  {formaterKg(selection.ecart_pct, 2)} %
+                  {formaterPourcentage(selection.ecart_pct)}
                 </p>
               </div>
             </div>

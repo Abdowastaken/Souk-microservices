@@ -5,8 +5,9 @@ import { useRequete } from '../../hooks/useRequete';
 import {
   LIBELLES_STATUT_VENTE,
   formaterDateHeure,
+  formaterDH,
   formaterKg,
-  formaterMontant,
+  formaterPrixKg,
   montantLigne,
   totalLignes,
 } from '../../i18n/libelles';
@@ -88,7 +89,7 @@ export function CaisseSection() {
 
     if (confirmee) {
       setMessage(
-        `Vente #${confirmee.id} encaissée : ${formaterMontant(confirmee.total)}.`,
+        `Vente #${confirmee.id} encaissée : ${formaterDH(confirmee.total)}.`,
       );
       reinitialiserPanier();
       stocks.recharger();
@@ -180,7 +181,7 @@ export function CaisseSection() {
                         ) : null}
                       </td>
                       <td className={classesTd}>
-                        {formaterMontant(stock.prix_vente_kg)}
+                        {formaterPrixKg(stock.prix_vente_kg)}
                       </td>
                       <td className={classesTd}>
                         <input
@@ -196,7 +197,7 @@ export function CaisseSection() {
                             }))
                           }
                           className={`w-28 ${classesChampCompact}`}
-                          placeholder="0.000"
+                          placeholder="0"
                         />
                         {insuffisant ? (
                           <p className="mt-1 text-xs font-medium text-tomate-700">
@@ -207,7 +208,7 @@ export function CaisseSection() {
                       </td>
                       <td className={classesTd}>
                         {quantite
-                          ? formaterMontant(montantLigne(quantite, stock.prix_vente_kg))
+                          ? formaterDH(montantLigne(quantite, stock.prix_vente_kg))
                           : '-'}
                       </td>
                     </tr>
@@ -222,7 +223,7 @@ export function CaisseSection() {
           <div className="text-sm">
             <span className="text-encre-500">Total à encaisser :</span>{' '}
             <span className="text-lg font-semibold text-encre-900">
-              {formaterMontant(total)}
+              {formaterDH(total)}
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -291,7 +292,7 @@ export function CaisseSection() {
                           .join(' · ') || '—'}
                       </div>
                     </td>
-                    <td className={classesTd}>{formaterMontant(vente.total)}</td>
+                    <td className={classesTd}>{formaterDH(vente.total)}</td>
                     <td className={classesTd}>
                       <Badge
                         ton={

@@ -1,6 +1,6 @@
 import { PhotoOffre } from '../../components/PhotosOffre';
 import { Badge } from '../../components/ui';
-import { LIBELLES_QUALITE, formaterDate, formaterKg, formaterMontant } from '../../i18n/libelles';
+import { LIBELLES_QUALITE, formaterDate, formaterKg, formaterPrixKg } from '../../i18n/libelles';
 import { NIVEAUX_QUALITE } from '../../lib/qualite';
 import { classesBoutonPrimaire, classesChampCompact } from '../../styles/ui';
 
@@ -54,8 +54,7 @@ export function CarteOffre({ offre, rang, quantite, onQuantite, onAjouter, dansP
             <p className="text-xs text-encre-500">Fournisseur #{offre.fournisseur_id}</p>
           </div>
           <p className="shrink-0 text-right font-display text-2xl font-extrabold leading-none text-souk-800">
-            {formaterMontant(offre.prix_kg)}
-            <span className="block text-[10px] font-medium uppercase tracking-wide text-encre-500">DH / kg</span>
+            {formaterPrixKg(offre.prix_kg)}
           </p>
         </div>
 
@@ -85,7 +84,7 @@ export function CarteOffre({ offre, rang, quantite, onQuantite, onAjouter, dansP
               step="0.001"
               value={quantite}
               onChange={(e) => onQuantite(e.target.value)}
-              placeholder="0.000"
+              placeholder="0"
               className={classesChampCompact}
             />
           </label>

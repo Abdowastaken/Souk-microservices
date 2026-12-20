@@ -9,7 +9,7 @@ import {
   LIBELLES_VALIDATION,
   dateDuJour,
   formaterKg,
-  formaterMontant,
+  formaterPrixKg,
 } from '../../i18n/libelles';
 import { Alerte, Badge, Carte, Champ, Chargement, EtatVide } from '../../components/ui';
 import { ChampPhotosOffre, VignetteOffre } from '../../components/PhotosOffre';
@@ -324,7 +324,7 @@ export function OffresSection() {
                     <td className={classesTd}>
                       {formaterKg(offre.quantite_min_kg)} kg
                     </td>
-                    <td className={classesTd}>{formaterMontant(offre.prix_kg)}</td>
+                    <td className={classesTd}>{formaterPrixKg(offre.prix_kg)}</td>
                     <td className={classesTd}>
                       <Badge
                         ton={

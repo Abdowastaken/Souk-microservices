@@ -31,8 +31,8 @@ import {
   LIBELLES_STATUT_PAIEMENT,
   formaterDate,
   formaterDateHeure,
+  formaterDH,
   formaterKg,
-  formaterMontant,
 } from '../../i18n/libelles';
 import { TEXTES_COMMANDES_CLIENT, TEXTES_COMMANDES_RECUES, TEXTES_UI } from '../../i18n/textes';
 import { useEcouteTempsReel } from '../../realtime/TempsReelContext';
@@ -116,7 +116,7 @@ function CarteCommandeRecue({ commande, onAction, enCours }) {
           <p className="mt-0.5 text-xs text-encre-500">{formaterDateHeure(commande.created_at)}</p>
         </div>
         <div className="text-right">
-          <p className="font-display text-xl font-semibold tabular-nums text-souk-800">{formaterMontant(commande.montant_total)} DH</p>
+          <p className="font-display text-xl font-semibold tabular-nums text-souk-800">{formaterDH(commande.montant_total)}</p>
           <Badge ton={commande.statut_paiement === 'paye' ? 'succes' : 'neutre'}>
             {LIBELLES_STATUT_PAIEMENT[commande.statut_paiement] ?? commande.statut_paiement}
           </Badge>
@@ -296,7 +296,7 @@ function ModaleDecisionStock({ commande, onFermer, onValider, enCours, erreur })
             {(commande.lignes ?? []).map((ligne) => (
               <li key={ligne.id} className="flex justify-between gap-3 px-4 py-2.5">
                 <span className="font-medium">{ligne.produit_nom}</span>
-                <span className="tabular-nums">{formaterKg(ligne.quantite_kg, 1)} kg</span>
+                <span className="tabular-nums">{formaterKg(ligne.quantite_kg)} kg</span>
               </li>
             ))}
           </ul>
@@ -515,7 +515,7 @@ export function CommandesClientsSection() {
         <Modal
           ouvert
           titre={`${T.retraitTitre} · ${C.numero(dialogue.commande.id)}`}
-          description={T.retraitTexte(`${formaterMontant(dialogue.commande.montant_total)} DH`)}
+          description={T.retraitTexte(formaterDH(dialogue.commande.montant_total))}
           onFermer={fermer}
           pied={
             <>

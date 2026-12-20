@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Bike, Check, Clock, MapPin, Package, Wallet, X } from 'lucide-react';
 import { useCompteARebours } from '../../hooks/useCompteARebours';
-import { formaterCompteARebours, formaterDH, formaterDistance, formaterNombre } from '../../i18n/libelles';
+import { formaterCompteARebours, formaterDH, formaterDistance, formaterKg } from '../../i18n/libelles';
 import { TEXTES_LIVREUR } from '../../i18n/textes';
 import { bip } from '../../realtime/signalSonore';
 import { Button, Modal } from '../ui';
@@ -81,12 +81,12 @@ export function PopupOffre({ offre, decalageMs, enCours, onAccepter, onRefuser, 
         <dl className="space-y-2">
           <Ligne icone={Bike} libelle={T.versMarche} valeur={formaterDistance(offre.distance_livreur_marche_m)} />
           <Ligne icone={MapPin} libelle={T.versClient} valeur={formaterDistance(offre.distance_marche_client_m)} />
-          <Ligne icone={Wallet} libelle={T.frais} valeur={offre.frais_livraison == null ? '—' : formaterDH(offre.frais_livraison, 2)} />
+          <Ligne icone={Wallet} libelle={T.frais} valeur={offre.frais_livraison == null ? '—' : formaterDH(offre.frais_livraison)} />
           {offre.nombre_articles != null ? (
             <Ligne
               icone={Package}
               libelle={T.colis}
-              valeur={T.articles(Number(offre.nombre_articles), formaterNombre(offre.poids_total_kg ?? 0, 1))}
+              valeur={T.articles(Number(offre.nombre_articles), formaterKg(offre.poids_total_kg ?? 0))}
             />
           ) : null}
         </dl>

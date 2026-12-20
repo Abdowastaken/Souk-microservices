@@ -9,8 +9,9 @@ import {
   LIBELLES_STATUT_PAIEMENT,
   formaterDate,
   formaterDateHeure,
+  formaterDH,
   formaterKg,
-  formaterMontant,
+  formaterPrixKg,
 } from '../../i18n/libelles';
 import {
   Alerte,
@@ -181,7 +182,7 @@ export function CommandesSection() {
                       {LIBELLES_MODE_LIVRAISON[commande.mode_livraison]}
                     </td>
                     <td className={classesTd}>
-                      {formaterMontant(commande.montant_total)}
+                      {formaterDH(commande.montant_total)}
                     </td>
                     <td className={classesTd}>
                       <Badge ton={TON_STATUT[commande.statut]}>
@@ -248,7 +249,7 @@ export function CommandesSection() {
       {detail ? (
         <Carte
           titre={`Commande #${detail.id}`}
-          description={`${LIBELLES_STATUT_COMMANDE[detail.statut]} — ${formaterMontant(detail.montant_paye)} payés sur ${formaterMontant(detail.montant_total)}.`}
+          description={`${LIBELLES_STATUT_COMMANDE[detail.statut]} - ${formaterDH(detail.montant_paye)} payés sur ${formaterDH(detail.montant_total)}.`}
         >
           <div className="space-y-4">
             <div className="grid gap-3 text-sm sm:grid-cols-3">
@@ -310,9 +311,9 @@ export function CommandesSection() {
                           ? `${formaterKg(ligne.quantite_recue_kg)} kg`
                           : '—'}
                       </td>
-                      <td className={classesTd}>{formaterMontant(ligne.prix_kg)}</td>
+                      <td className={classesTd}>{formaterPrixKg(ligne.prix_kg)}</td>
                       <td className={classesTd}>
-                        {formaterMontant(ligne.montant_ligne)}
+                        {formaterDH(ligne.montant_ligne)}
                       </td>
                     </tr>
                   ))}
@@ -328,7 +329,7 @@ export function CommandesSection() {
                 <ul className="space-y-1 text-sm text-encre-700">
                   {(detail.paiements ?? []).map((paiement) => (
                     <li key={paiement.id}>
-                      {formaterMontant(paiement.montant)} —{' '}
+                      {formaterDH(paiement.montant)} -{' '}
                       {LIBELLES_MODE_PAIEMENT[paiement.mode]} le{' '}
                       {formaterDate(paiement.date_paiement)}
                     </li>

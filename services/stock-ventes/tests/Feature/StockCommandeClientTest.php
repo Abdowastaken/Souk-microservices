@@ -34,19 +34,49 @@ class StockCommandeClientTest extends TestCase
         Cache::flush();
     }
 
-    /** Catalogue simulé : seule source des catégories (jamais en base stock). */
-    private function fauxCatalogue(): void
+    /** Catalogue et annuaires simulés (seules sources des catégories et noms). */
+    private function fauxCatalogue(bool $catalogueEnPanne = false): void
     {
-        Http::fake([
-            '*/api/catalogue/public/produits*' => Http::response([
-                'produits' => [
-                    ['id' => 9101, 'nom' => 'Tomate test', 'categorie' => 'legume'],
-                    ['id' => 9102, 'nom' => 'Orange test', 'categorie' => 'fruit'],
-                    ['id' => 9103, 'nom' => 'Courgette test', 'categorie' => 'legume'],
-                ],
-                'pagination' => ['page' => 1, 'par_page' => 50, 'total' => 3, 'derniere_page' => 1],
-            ]),
-        ]);
+        Http::fake(function (\Illuminate\Http\Client\Request $requete) use ($catalogueEnPanne) {
+            $url = $requete->url();
+
+            if (str_contains($url, '/api/catalogue/public/produits')) {
+                return $catalogueEnPanne
+                    ? Http::response([], 500)
+                    : Http::response([
+                        'produits' => [
+                            ['id' => 9101, 'nom' => 'Tomate test', 'categorie' => 'legume'],
+                            ['id' => 9102, 'nom' => 'Orange test', 'categorie' => 'fruit'],
+                            ['id' => 9103, 'nom' => 'Courgette test', 'categorie' => 'legume'],
+                        ],
+                        'pagination' => ['page' => 1, 'par_page' => 50, 'total' => 3, 'derniere_page' => 1],
+                    ]);
+            }
+
+            if (preg_match('#/interne/marchands/(\d+)$#', $url, $m) === 1) {
+                return Http::response(['marchand' => [
+                    'id' => $m[1],
+                    'prenom' => 'Salma',
+                    'nom' => $m[1] === '9301' ? 'Bennani' : 'Tazi',
+                    'marche_id' => self::MARCHE,
+                    'statut' => 'actif',
+                ]]);
+            }
+
+            if (preg_match('#/interne/marches/(\d+)$#', $url, $m) === 1) {
+                return Http::response(['marche' => [
+                    'id' => $m[1],
+                    'nom' => 'Marché test',
+                    'adresse' => 'Centre',
+                    'ville' => 'Casablanca',
+                    'latitude' => 33.5965,
+                    'longitude' => -7.6108,
+                    'statut' => 'actif',
+                ]]);
+            }
+
+            return Http::response(['erreur' => 'Route non simulée : '.$url], 500);
+        });
     }
 
     private function stock(array $attributs = []): Stock
@@ -103,15 +133,17 @@ class StockCommandeClientTest extends TestCase
             ->assertJsonPath('produits.0.stock_id', (string) $stock->id)
             ->assertJsonPath('produits.0.produit_nom', 'Tomate test')
             ->assertJsonPath('produits.0.categorie', 'legume')
+            ->assertJsonPath('produits.0.marchand_nom', 'Salma Bennani')
+            ->assertJsonPath('produits.0.marche_nom', 'Marché test')
             ->assertJsonPath('produits.0.prix_vente_kg', '9.00')
             ->assertJsonPath('produits.0.quantite_disponible_kg', '20.000');
 
         $this->assertEqualsCanonicalizing(
-            ['stock_id', 'produit_id', 'produit_nom', 'categorie', 'marchand_id', 'marche_id', 'prix_vente_kg', 'quantite_disponible_kg'],
+            ['stock_id', 'produit_id', 'produit_nom', 'categorie', 'marchand_id', 'marchand_nom', 'marche_id', 'marche_nom', 'prix_vente_kg', 'quantite_disponible_kg'],
             array_keys($reponse->json('produits.0')),
         );
 
-        foreach (['telephone', 'email', 'cin', 'nom_marchand', 'seuil_alerte_kg', 'mouvements'] as $champ) {
+        foreach (['telephone', 'email', 'cin', 'seuil_alerte_kg', 'mouvements'] as $champ) {
             $this->assertStringNotContainsString('"'.$champ.'"', $reponse->getContent());
         }
     }
@@ -175,16 +207,43 @@ class StockCommandeClientTest extends TestCase
 
     public function test_catalogue_indisponible_ne_bloque_pas_la_liste_sans_filtre(): void
     {
-        Http::fake(['*/api/catalogue/public/produits*' => Http::response([], 500)]);
+        $this->fauxCatalogue(catalogueEnPanne: true);
         $this->stock();
 
         $this->getJson('/api/stock/public/produits?marche_id='.self::MARCHE)
             ->assertOk()
-            ->assertJsonPath('produits.0.categorie', null);
+            ->assertJsonPath('produits.0.categorie', null)
+            ->assertJsonPath('produits.0.marchand_nom', 'Salma Bennani')
+            ->assertJsonPath('produits.0.marche_nom', 'Marché test');
 
         $this->getJson('/api/stock/public/produits?marche_id='.self::MARCHE.'&categorie=legume')
             ->assertStatus(503)
             ->assertJsonPath('code', 'service_indisponible');
+    }
+
+    public function test_catalogue_public_repli_silencieux_si_les_noms_sont_indisponibles(): void
+    {
+        $this->stock();
+
+        Http::fake([
+            '*/interne/marchands/*' => Http::response(['erreur' => 'Service indisponible.'], 503),
+            '*/interne/marches/*' => Http::response([], 500),
+            '*/api/catalogue/public/produits*' => Http::response([
+                'produits' => [],
+                'pagination' => ['page' => 1, 'par_page' => 50, 'total' => 0, 'derniere_page' => 1],
+            ]),
+        ]);
+
+        $this->getJson('/api/stock/public/produits?marche_id='.self::MARCHE)
+            ->assertOk()
+            ->assertJsonPath('pagination.total', 1)
+            ->assertJsonPath('produits.0.marchand_nom', null)
+            ->assertJsonPath('produits.0.marche_nom', null);
+
+        $this->getJson('/api/stock/public/produits/9101?marche_id='.self::MARCHE)
+            ->assertOk()
+            ->assertJsonPath('stocks.0.marchand_nom', null)
+            ->assertJsonPath('stocks.0.marche_nom', null);
     }
 
     // ------------------------------------------------------------------

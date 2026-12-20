@@ -39,18 +39,18 @@ function VignetteProduit({ nom, cle, className = '' }) {
 }
 
 function Vendeur({ stock, marches }) {
-  const marche = marches[String(stock.marche_id)];
+  const nomMarche = stock.marche_nom ?? marches[String(stock.marche_id)]?.nom;
 
   return (
     <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-encre-600">
       <span className="inline-flex items-center gap-1">
         <Store aria-hidden="true" className="h-3.5 w-3.5" />
-        {A.marchand(stock.marchand_id)}
+        {A.marchand(stock.marchand_nom, stock.marchand_id)}
       </span>
-      {marche ? (
+      {nomMarche ? (
         <span className="inline-flex items-center gap-1">
           <MapPin aria-hidden="true" className="h-3.5 w-3.5" />
-          {marche.nom}
+          {nomMarche}
         </span>
       ) : null}
     </p>
@@ -82,7 +82,7 @@ export function CarteStock({ stock, marches, lienProduit }) {
         </div>
         <div className="flex items-end justify-between gap-2">
           <p className="font-display text-2xl font-semibold tabular-nums text-souk-800">{formaterPrixKg(stock.prix_vente_kg)}</p>
-          <p className="text-right text-xs text-encre-500">{A.disponible(formaterKg(stock.quantite_disponible_kg, 1))}</p>
+          <p className="text-right text-xs text-encre-500">{A.disponible(formaterKg(stock.quantite_disponible_kg))}</p>
         </div>
         <div className="mt-auto space-y-3">
           <BoutonAjouterPanier stock={stock} />
@@ -319,7 +319,7 @@ export function FicheProduitStocks({ produitId, lienRetour }) {
                     <div className="min-w-0">
                       <p className="font-display text-xl font-semibold tabular-nums text-souk-800">{formaterPrixKg(stock.prix_vente_kg)}</p>
                       <Vendeur stock={stock} marches={parId} />
-                      <p className="mt-0.5 text-xs text-encre-500">{A.disponible(formaterKg(stock.quantite_disponible_kg, 1))}</p>
+                      <p className="mt-0.5 text-xs text-encre-500">{A.disponible(formaterKg(stock.quantite_disponible_kg))}</p>
                     </div>
                     <BoutonAjouterPanier stock={stock} />
                   </li>

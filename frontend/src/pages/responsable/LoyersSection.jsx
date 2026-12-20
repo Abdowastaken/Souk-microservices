@@ -6,7 +6,7 @@ import {
   LIBELLES_STATUT_LOYER,
   dateDuJour,
   formaterDate,
-  formaterMontant,
+  formaterDH,
   moisCourant,
 } from '../../i18n/libelles';
 import { Alerte, Badge, Carte, Chargement, EtatVide } from '../../components/ui';
@@ -133,7 +133,7 @@ export function LoyersSection({ marcheId }) {
                     ) : null}
                   </td>
                   <td className={classesTd}>{loyer.mois.slice(0, 7)}</td>
-                  <td className={classesTd}>{formaterMontant(loyer.montant)}</td>
+                  <td className={classesTd}>{formaterDH(loyer.montant)}</td>
                   <td className={classesTd}>
                     <Badge
                       ton={

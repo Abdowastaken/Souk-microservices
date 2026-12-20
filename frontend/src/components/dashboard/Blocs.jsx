@@ -109,7 +109,7 @@ export function DernieresCommandes({ limite = 6 }) {
           { cle: 'date', libelle: T.colonnes.date, rendu: (c) => formaterDate(c.created_at) },
           { cle: 'statut', libelle: T.colonnes.statut, rendu: (c) => <BadgeStatut statut={c.statut} libelles={LIBELLES_STATUT_COMMANDE} /> },
           { cle: 'paiement', libelle: T.colonnes.paiement, rendu: (c) => <BadgeStatut statut={c.statut_paiement} libelles={LIBELLES_STATUT_PAIEMENT} /> },
-          { cle: 'montant', libelle: T.colonnes.montant, alignement: 'droite', rendu: (c) => formaterDH(c.montant_total, 2) },
+          { cle: 'montant', libelle: T.colonnes.montant, alignement: 'droite', rendu: (c) => formaterDH(c.montant_total) },
         ]}
       />
     </Card>

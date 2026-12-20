@@ -6,6 +6,7 @@ use App\Exceptions\ConflitMetier;
 use App\Exceptions\ServiceIndisponible;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
+use Throwable;
 
 /**
  * Client REST vers marche : lecture des règles d'un marché (tolérance de poids
@@ -14,6 +15,11 @@ use Illuminate\Support\Facades\Http;
  */
 class ClientMarche
 {
+    /** @var array<string, string|null> */
+    private array $nomsMarches = [];
+
+    private bool $nomsIndisponibles = false;
+
     /**
      * @return array{tolerance_poids_pct: string, seuil_alerte_strikes: int, seuil_suspension_strikes: int, duree_strike_mois: int, statut: string}
      */
@@ -77,5 +83,46 @@ class ClientMarche
         $marche = $reponse->json('marche');
 
         return is_array($marche) ? $marche : null;
+    }
+
+    /**
+     * Nom d'affichage d'un marché, ou null si le service marche est
+     * indisponible ou ne connaît pas ce marché. Jamais bloquant.
+     */
+    public function nomMarche(?string $marcheId): ?string
+    {
+        if ($marcheId === null || $marcheId === '' || $this->nomsIndisponibles) {
+            return null;
+        }
+
+        if (array_key_exists($marcheId, $this->nomsMarches)) {
+            return $this->nomsMarches[$marcheId];
+        }
+
+        $url = rtrim((string) config('souk.urls.marche'), '/').'/interne/marches/'.$marcheId;
+
+        try {
+            $reponse = Http::withHeaders(['X-Service-Token' => (string) config('souk.service_token')])
+                ->acceptJson()
+                ->timeout((int) config('souk.timeout_interne'))
+                ->get($url);
+        } catch (Throwable) {
+            $this->nomsIndisponibles = true;
+
+            return $this->nomsMarches[$marcheId] = null;
+        }
+
+        if (! $reponse->successful()) {
+            if ($reponse->serverError()) {
+                $this->nomsIndisponibles = true;
+            }
+
+            return $this->nomsMarches[$marcheId] = null;
+        }
+
+        $marche = $reponse->json('marche');
+        $nom = is_array($marche) ? trim((string) ($marche['nom'] ?? '')) : '';
+
+        return $this->nomsMarches[$marcheId] = $nom !== '' ? $nom : null;
     }
 }

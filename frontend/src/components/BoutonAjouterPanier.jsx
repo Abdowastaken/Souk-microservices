@@ -5,7 +5,7 @@ import { ErreurApi, messageErreur } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { usePanier } from '../context/PanierContext';
 import { useToast } from '../context/ToastContext';
-import { formaterNombre } from '../i18n/libelles';
+import { formaterKg } from '../i18n/libelles';
 import { TEXTES_ACHAT } from '../i18n/textes';
 import { PAS_KG, arrondirAuPas } from '../pages/client/commun';
 import { classesBoutonSecondaire } from '../styles/ui';
@@ -149,7 +149,7 @@ export function BoutonAjouterPanier({ stock }) {
           enCours={enCours}
           disabled={quantiteValide > disponible}
           onClick={() => void envoyer()}
-          aria-label={`${T.ajouter} : ${stock.produit_nom}, ${formaterNombre(quantiteValide, 1)} kg`}
+          aria-label={`${T.ajouter} : ${stock.produit_nom}, ${formaterKg(quantiteValide)} kg`}
         >
           {ajoute ? T.ajoute : T.ajouter}
         </Button>

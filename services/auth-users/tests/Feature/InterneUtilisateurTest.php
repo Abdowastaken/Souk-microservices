@@ -97,6 +97,8 @@ class InterneUtilisateurTest extends TestCase
             ->assertOk()
             ->assertExactJson(['marchand' => [
                 'id' => (string) $marchand->id,
+                'prenom' => 'Salma',
+                'nom' => 'Bennani',
                 'marche_id' => '1',
                 'statut' => 'actif',
             ]]);

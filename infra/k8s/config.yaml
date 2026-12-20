@@ -31,11 +31,12 @@ data:
   JWT_TTL: "120"
   JWT_ALGO: HS256
   # Dispatch des livreurs (services/livraison/config/livraison.php).
-  DELAI_OFFRE_S: "30"
+  DELAI_OFFRE_S: "180"
   MAX_OFFRES: "5"
+  DELAI_RECHERCHE_S: "180"
   RAYON_PROCHE_M: "100"
   DELAI_ATTENTE_CLIENT_MIN: "10"
-  POSITION_PEREMPTION_S: "120"
+  POSITION_PEREMPTION_S: "600"
   # Temps réel (services/notifications, Laravel Reverb).
   REVERB_APP_ID: souk-local
   REVERB_APP_KEY: souk-local-cle

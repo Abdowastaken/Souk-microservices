@@ -27,9 +27,13 @@ use Throwable;
  * seule une offre du tour en cours peut être acceptée ou refusée.
  *
  * Une offre expire après DELAI_OFFRE_S ; un refus ou une expiration envoie
- * l'offre suivante. Après MAX_OFFRES offres dans un tour de recherche, ou
- * faute de candidat, la mission passe « sans livreur » (livraison.sans_livreur)
- * et le marchand peut relancer.
+ * l'offre suivante. Après MAX_OFFRES offres dans un tour de recherche, la
+ * mission passe « sans livreur » (livraison.sans_livreur) et le marchand peut
+ * relancer. Sans aucun candidat, elle reste en recherche (statut a_affecter,
+ * sans_livreur_le null) pendant DELAI_RECHERCHE_S secondes à compter de
+ * recherche_depuis_le ; le ticker réessaie à chaque passage puis la marque
+ * « sans livreur » une fois le délai écoulé. Une relance repart de
+ * recherche_depuis_le = maintenant.
  *
  * Ordre des verrous, partout : livraison puis offres puis disponibilité.
  */
@@ -113,13 +117,27 @@ class DispatchLivraison
             }
         }
 
-        // Relance sans candidat : le ticker marque « sans livreur » au passage
-        // suivant, ce qui garde la relance idempotente face à un double clic.
-        if ($marquerSiAucun) {
+        // Sans candidat : attendre la fin de la fenêtre de recherche avant de
+        // marquer « sans livreur » (le ticker réessaie à chaque passage) ; si
+        // la fenêtre est désactivée (0) ou écoulée, marquer immédiatement.
+        if ($marquerSiAucun && ! $this->dansLaFenetreDeRecherche($livraison)) {
             $this->marquerSansLivreur($livraison, 'aucun_livreur_disponible');
         }
 
         return null;
+    }
+
+    private function dansLaFenetreDeRecherche(Livraison $livraison): bool
+    {
+        $delai = (int) config('livraison.delai_recherche_s');
+
+        if ($delai <= 0) {
+            return false;
+        }
+
+        $depuis = $livraison->recherche_depuis_le ?? $livraison->created_at ?? now();
+
+        return now()->lt($depuis->copy()->addSeconds($delai));
     }
 
     /**

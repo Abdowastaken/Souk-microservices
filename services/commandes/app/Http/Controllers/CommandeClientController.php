@@ -137,7 +137,9 @@ class CommandeClientController extends Controller
             ->paginate((int) ($filtres['per_page'] ?? 20));
 
         return response()->json([
-            'commandes' => CommandeClientResource::collection($page->getCollection())->resolve($request),
+            'commandes' => CommandeClientResource::collection(
+                $page->getCollection()->map(fn (CommandeClient $commande) => $this->service->enrichirNoms($commande)),
+            )->resolve($request),
             'pagination' => [
                 'page' => $page->currentPage(),
                 'par_page' => $page->perPage(),

@@ -1,3 +1,5 @@
+import { formaterDH as formaterDHBase, formaterMontant as formaterMontantBase, formaterNombre as formaterNombreBase, formaterPourcentage, formaterQuantite } from '../lib/formatage';
+
 export const LIBELLES_ROLE = {
   admin: 'Administrateur',
   responsable: 'Responsable de marché',
@@ -202,38 +204,14 @@ export const LIBELLES_TYPE_MOUVEMENT = {
   liberation_client: 'Remise en vente (commande client)',
 };
 
+export { formaterPourcentage };
+
 export function formaterMontant(valeur) {
-  if (valeur === null || valeur === undefined || valeur === '') {
-    return '—';
-  }
-
-  const nombre = Number(valeur);
-
-  if (Number.isNaN(nombre)) {
-    return String(valeur);
-  }
-
-  return new Intl.NumberFormat('fr-MA', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(nombre);
+  return formaterMontantBase(valeur);
 }
 
-export function formaterKg(valeur, decimales = 3) {
-  if (valeur === null || valeur === undefined || valeur === '') {
-    return '—';
-  }
-
-  const nombre = Number(valeur);
-
-  if (Number.isNaN(nombre)) {
-    return String(valeur);
-  }
-
-  return new Intl.NumberFormat('fr-MA', {
-    minimumFractionDigits: decimales,
-    maximumFractionDigits: decimales,
-  }).format(nombre);
+export function formaterKg(valeur) {
+  return formaterQuantite(valeur, 3);
 }
 
 export function formaterDate(valeur) {
@@ -311,7 +289,6 @@ export function totalLignes(lignes) {
 }
 
 const FORMAT_ENTIER = new Intl.NumberFormat('fr-MA', { maximumFractionDigits: 0 });
-const FORMAT_DECIMAL = new Intl.NumberFormat('fr-MA', { maximumFractionDigits: 2 });
 const FORMAT_COMPACT = new Intl.NumberFormat('fr-MA', { notation: 'compact', maximumFractionDigits: 1 });
 const FORMAT_MOIS = new Intl.DateTimeFormat('fr-MA', { month: 'short', year: '2-digit' });
 const FORMAT_MOIS_LONG = new Intl.DateTimeFormat('fr-MA', { month: 'long', year: 'numeric' });
@@ -322,31 +299,24 @@ function enNombre(valeur) {
   return Number.isFinite(nombre) ? nombre : 0;
 }
 
-/** Nombre au format marocain (séparateur de milliers « . », décimales « , »). */
+/** Nombre au format français : espace ASCII pour les milliers, virgule décimale. */
 export function formaterNombre(valeur, decimales) {
-  const nombre = enNombre(valeur);
-
-  if (decimales === undefined) {
-    return Number.isInteger(nombre) ? FORMAT_ENTIER.format(nombre) : FORMAT_DECIMAL.format(nombre);
-  }
-
-  return new Intl.NumberFormat('fr-MA', {
-    minimumFractionDigits: decimales,
-    maximumFractionDigits: decimales,
-  }).format(nombre);
+  return formaterNombreBase(valeur, decimales);
 }
 
 export function formaterCompact(valeur) {
   return FORMAT_COMPACT.format(enNombre(valeur));
 }
 
-/** Montant en dirhams : « 14.321 DH » ou, avec décimales, « 14.321,50 DH ». */
-export function formaterDH(valeur, decimales = 0) {
-  return `${formaterNombre(valeur, decimales)} DH`;
+/** Montant en dirhams : strictement 2 décimales, « 1 250,00 DH ». */
+export function formaterDH(valeur) {
+  return formaterDHBase(valeur);
 }
 
 export function formaterPrixKg(valeur) {
-  return valeur === null || valeur === undefined ? '—' : `${formaterNombre(valeur, 2)} DH/kg`;
+  const montant = formaterMontantBase(valeur);
+
+  return montant === '—' ? montant : `${montant} DH/kg`;
 }
 
 /** Libellé de mois renvoyé par les endpoints de statistiques (« 2026-07 » → « juil. 26 »). */

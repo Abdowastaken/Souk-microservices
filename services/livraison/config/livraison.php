@@ -10,16 +10,23 @@ return [
     | Une offre à la fois, du livreur le plus proche du marché au plus loin :
     | chaque offre expire après DELAI_OFFRE_S secondes ; au-delà de
     | MAX_OFFRES offres dans un même tour de recherche, la mission passe
-    | « sans livreur » et le marchand peut relancer.
+    | « sans livreur » et le marchand peut relancer. Sans candidat, la mission
+    | reste en recherche pendant DELAI_RECHERCHE_S secondes avant ce passage.
     |
     */
 
-    'delai_offre_s' => (int) env('DELAI_OFFRE_S', 30),
+    'delai_offre_s' => (int) env('DELAI_OFFRE_S', 180),
 
     'max_offres' => (int) env('MAX_OFFRES', 5),
 
+    // Fenêtre d'attente avant de déclarer une course « sans livreur » faute de
+    // candidat (le ticker réessaie toutes les intervalle_ticker_s secondes).
+    // 0 = comportement immédiat d'origine. Une relance du marchand repart de
+    // recherche_depuis_le = maintenant.
+    'delai_recherche_s' => (int) env('DELAI_RECHERCHE_S', 0),
+
     // Une position plus ancienne rend le livreur inéligible.
-    'position_peremption_s' => (int) env('POSITION_PEREMPTION_S', 120),
+    'position_peremption_s' => (int) env('POSITION_PEREMPTION_S', 600),
 
     /*
     |--------------------------------------------------------------------------

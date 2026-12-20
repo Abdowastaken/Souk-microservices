@@ -45,7 +45,13 @@ export function grouperParMarchand(lignes) {
     const cle = ligne.marchand_id ?? '';
 
     if (!groupes.has(cle)) {
-      groupes.set(cle, { marchand_id: ligne.marchand_id ?? null, lignes: [] });
+      groupes.set(cle, {
+        marchand_id: ligne.marchand_id ?? null,
+        marchand_nom: ligne.marchand_nom ?? null,
+        lignes: [],
+      });
+    } else if (!groupes.get(cle).marchand_nom && ligne.marchand_nom) {
+      groupes.get(cle).marchand_nom = ligne.marchand_nom;
     }
 
     groupes.get(cle).lignes.push(ligne);

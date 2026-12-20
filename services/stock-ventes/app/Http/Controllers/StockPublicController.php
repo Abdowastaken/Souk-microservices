@@ -6,7 +6,9 @@ use App\Exceptions\ServiceIndisponible;
 use App\Http\Requests\StockPublicRequest;
 use App\Http\Resources\StockPublicResource;
 use App\Models\Stock;
+use App\Services\ClientAuthUsers;
 use App\Services\ClientCatalogue;
+use App\Services\ClientMarche;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -14,11 +16,17 @@ use Illuminate\Support\Facades\Log;
 /**
  * Catalogue public de détail (/api/stock/public), sans compte : ce que les
  * marchands ont en stock, à leur prix de vente. Seuls les stocks dont la
- * quantité est strictement positive sont visibles.
+ * quantité est strictement positive sont visibles. Le nom du marchand et du
+ * marché sont des compléments d'affichage : une panne d'auth-users ou de
+ * marche les laisse à null sans bloquer le catalogue.
  */
 class StockPublicController extends Controller
 {
-    public function __construct(private readonly ClientCatalogue $catalogue) {}
+    public function __construct(
+        private readonly ClientCatalogue $catalogue,
+        private readonly ClientAuthUsers $authUsers,
+        private readonly ClientMarche $marches,
+    ) {}
 
     public function index(StockPublicRequest $request): JsonResponse
     {
@@ -54,6 +62,7 @@ class StockPublicController extends Controller
         $page->getCollection()->each(
             fn (Stock $stock) => $stock->setAttribute('categorie', $categories[(string) $stock->produit_id] ?? null),
         );
+        $this->enrichirNoms($page->getCollection());
 
         return response()->json([
             'produits' => StockPublicResource::collection($page->getCollection())->resolve($request),
@@ -89,6 +98,7 @@ class StockPublicController extends Controller
             ->orderBy('id')
             ->get()
             ->each(fn (Stock $stock) => $stock->setAttribute('categorie', $categories[$produitId] ?? null));
+        $this->enrichirNoms($stocks);
 
         return response()->json([
             'produit' => [
@@ -98,6 +108,22 @@ class StockPublicController extends Controller
             ],
             'stocks' => StockPublicResource::collection($stocks)->resolve($request),
         ]);
+    }
+
+    /**
+     * Complète chaque stock avec le nom du marchand et du marché.
+     *
+     * @param  iterable<int, Stock>  $stocks
+     */
+    private function enrichirNoms(iterable $stocks): void
+    {
+        foreach ($stocks as $stock) {
+            $stock->setAttribute('marchand_nom', $this->authUsers->nomMarchand((string) $stock->marchand_id));
+            $stock->setAttribute(
+                'marche_nom',
+                $stock->marche_id !== null ? $this->marches->nomMarche((string) $stock->marche_id) : null,
+            );
+        }
     }
 
     /**

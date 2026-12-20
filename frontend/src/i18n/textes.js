@@ -464,8 +464,8 @@ export const TEXTES_AUTH = {
 
 /** Achat au détail chez les marchands : catalogue, panier, validation (SOUK-36). */
 export const TEXTES_ACHAT = {
-  marchand: (id) => `Marchand n° ${id}`,
-  chezMarchand: (id) => `Chez le marchand n° ${id}`,
+  marchand: (nom, id) => (nom && String(nom).trim() ? String(nom).trim() : `Marchand n° ${id ?? '—'}`),
+  chezMarchand: (nom, id) => (nom && String(nom).trim() ? `Chez ${String(nom).trim()}` : `Chez le marchand n° ${id ?? '—'}`),
   disponible: (kg) => `${kg} kg disponibles`,
   parKg: '/ kg',
   voirProduit: 'Voir les marchands',

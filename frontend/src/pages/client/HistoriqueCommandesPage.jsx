@@ -5,7 +5,7 @@ import { BadgeStatutCommandeClient } from '../../components/CommandeClient';
 import { Alerte, Button, Card, EmptyState, Select, Skeleton } from '../../components/ui';
 import { useActualisation } from '../../hooks/useActualisation';
 import { useRequete } from '../../hooks/useRequete';
-import { LIBELLES_MODE_RECEPTION, formaterDateHeure, formaterMontant } from '../../i18n/libelles';
+import { LIBELLES_MODE_RECEPTION, formaterDateHeure, formaterDH } from '../../i18n/libelles';
 import { TEXTES_ACHAT, TEXTES_COMMANDES_CLIENT, TEXTES_UI } from '../../i18n/textes';
 import { classesBoutonPrimaire, classesBoutonSecondaire } from '../../styles/ui';
 import { ACTUALISATION_MS, OPTIONS_STATUT_COMMANDE_CLIENT } from './commun';
@@ -90,11 +90,12 @@ export function HistoriqueCommandesPage() {
                 </p>
                 <p className="mt-0.5 text-xs text-encre-500">
                   {formaterDateHeure(commande.created_at)} · {T.produits(commande.lignes?.length ?? 0)} ·{' '}
-                  {LIBELLES_MODE_RECEPTION[commande.mode_reception]} · {TEXTES_ACHAT.marchand(commande.marchand_id)}
+                  {LIBELLES_MODE_RECEPTION[commande.mode_reception]} · {TEXTES_ACHAT.marchand(commande.marchand_nom, commande.marchand_id)}
+                  {commande.marche_nom ? ` · ${commande.marche_nom}` : ''}
                 </p>
               </div>
               <div className="flex items-center gap-3">
-                <span className="font-display text-lg font-semibold tabular-nums text-souk-800">{formaterMontant(commande.montant_total)} DH</span>
+                <span className="font-display text-lg font-semibold tabular-nums text-souk-800">{formaterDH(commande.montant_total)}</span>
                 <Link to={`/client/commandes/${commande.id}`} className={classesBoutonSecondaire} aria-label={`${T.detail} : ${T.numero(commande.id)}`}>
                   {T.detail}
                   <ArrowRight aria-hidden="true" className="h-4 w-4" />

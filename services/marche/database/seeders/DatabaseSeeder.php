@@ -58,6 +58,52 @@ class DatabaseSeeder extends Seeder
             ],
         );
 
+        // Marché 2 (Rabat) : identifiant explicite 2 pour rester aligné avec
+        // auth-users (responsable 51, marchands 52/53) et stock-ventes.
+        $reglagesMarche2 = [
+            'nom' => 'Marché central de Rabat',
+            'ville' => 'Rabat',
+            'adresse' => 'Avenue Hassan II, Rabat',
+            'latitude' => 34.020900,
+            'longitude' => -6.841600,
+            'responsable_id' => 51,
+            'tolerance_poids_pct' => 2.00,
+            'seuil_alerte_strikes' => 3,
+            'seuil_suspension_strikes' => 5,
+            'duree_strike_mois' => 6,
+            'statut' => 'actif',
+        ];
+
+        $marche2 = Marche::query()->find(2);
+
+        if ($marche2 === null) {
+            $marche2 = new Marche($reglagesMarche2);
+            $marche2->id = 2;
+            $marche2->save();
+        } else {
+            $marche2->fill($reglagesMarche2)->save();
+        }
+
+        $boutiqueRabat1 = Boutique::updateOrCreate(
+            ['marche_id' => $marche2->id, 'numero' => 'A1'],
+            [
+                'nom_commerce' => 'Souk des Primeurs',
+                'marchand_id' => 52,
+                'loyer_mensuel' => 2400.00,
+                'statut' => 'occupee',
+            ],
+        );
+
+        $boutiqueRabat2 = Boutique::updateOrCreate(
+            ['marche_id' => $marche2->id, 'numero' => 'A2'],
+            [
+                'nom_commerce' => 'La Corbeille de Rabat',
+                'marchand_id' => 53,
+                'loyer_mensuel' => 2300.00,
+                'statut' => 'occupee',
+            ],
+        );
+
         Abonnement::updateOrCreate(
             ['marche_id' => $marche->id, 'date_debut' => now()->startOfYear()->toDateString()],
             [
@@ -67,7 +113,16 @@ class DatabaseSeeder extends Seeder
             ],
         );
 
-        foreach ([$boutique1, $boutique2] as $boutique) {
+        Abonnement::updateOrCreate(
+            ['marche_id' => $marche2->id, 'date_debut' => now()->startOfYear()->toDateString()],
+            [
+                'montant' => 12000.00,
+                'date_fin' => now()->endOfYear()->toDateString(),
+                'statut' => 'actif',
+            ],
+        );
+
+        foreach ([$boutique1, $boutique2, $boutiqueRabat1, $boutiqueRabat2] as $boutique) {
             Loyer::firstOrCreate(
                 ['boutique_id' => $boutique->id, 'mois' => now()->startOfMonth()->toDateString()],
                 ['montant' => $boutique->loyer_mensuel, 'statut' => 'a_payer'],

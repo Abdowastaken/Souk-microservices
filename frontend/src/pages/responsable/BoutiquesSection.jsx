@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { marcheApi } from '../../api/marcheApi';
 import { useAction } from '../../hooks/useAction';
 import { useRequete } from '../../hooks/useRequete';
-import { LIBELLES_STATUT_BOUTIQUE, formaterMontant } from '../../i18n/libelles';
+import { LIBELLES_STATUT_BOUTIQUE, formaterDH } from '../../i18n/libelles';
 import { Alerte, Badge, Carte, Champ, Chargement, EtatVide } from '../../components/ui';
 import {
   classesBoutonPrimaire,
@@ -211,7 +211,7 @@ export function BoutiquesSection({ marcheId }) {
                     <td className={classesTd}>{boutique.numero}</td>
                     <td className={classesTd}>{boutique.nom_commerce ?? '—'}</td>
                     <td className={classesTd}>{boutique.marchand_id ?? '—'}</td>
-                    <td className={classesTd}>{formaterMontant(boutique.loyer_mensuel)}</td>
+                    <td className={classesTd}>{formaterDH(boutique.loyer_mensuel)}</td>
                     <td className={classesTd}>
                       <Badge ton={boutique.statut === 'occupee' ? 'succes' : 'neutre'}>
                         {LIBELLES_STATUT_BOUTIQUE[boutique.statut]}

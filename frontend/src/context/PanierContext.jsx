@@ -8,7 +8,9 @@ const Contexte = createContext(null);
 /** Panier tant que le serveur n'a pas répondu (aucun montant inventé). */
 const PANIER_VIDE = {
   marchand_id: null,
+  marchand_nom: null,
   marche_id: null,
+  marche_nom: null,
   marchands: [],
   nombre_marchands: 0,
   lignes: [],

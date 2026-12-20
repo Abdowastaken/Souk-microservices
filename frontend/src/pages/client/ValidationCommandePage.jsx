@@ -10,7 +10,7 @@ import { usePanier } from '../../context/PanierContext';
 import { useToast } from '../../context/ToastContext';
 import { useFormulaireApi } from '../../hooks/useFormulaireApi';
 import { useRequete } from '../../hooks/useRequete';
-import { LIBELLES_MODE_RECEPTION, dateDuJour, formaterCoordonnee, formaterKg, formaterMontant } from '../../i18n/libelles';
+import { LIBELLES_MODE_RECEPTION, dateDuJour, formaterCoordonnee, formaterDH, formaterKg } from '../../i18n/libelles';
 import { TEXTES_ACHAT } from '../../i18n/textes';
 import { classesBoutonSecondaire } from '../../styles/ui';
 import { additionner, grouperParMarchand } from './commun';
@@ -58,8 +58,8 @@ function StockInsuffisant({ conflit }) {
         <ul className="mt-2 list-disc space-y-0.5 pl-5">
           {lignes.map((ligne) => (
             <li key={ligne.stock_id}>
-              <span className="font-semibold">{ligne.produit_nom}</span> : {T.demande(formaterKg(ligne.demande_kg, 1))},{' '}
-              {T.disponibleKg(formaterKg(ligne.disponible_kg, 1))}
+              <span className="font-semibold">{ligne.produit_nom}</span> : {T.demande(formaterKg(ligne.demande_kg))},{' '}
+              {T.disponibleKg(formaterKg(ligne.disponible_kg))}
             </li>
           ))}
         </ul>
@@ -120,11 +120,11 @@ export function ValidationCommandePage() {
   const plusieurs = groupes.length > 1;
   const texteFrais = plusieurs && panier.frais_livraison_par_commande
     ? T.fraisMultiples(
-        `${formaterMontant(panier.frais_livraison)} DH`,
-        `${formaterMontant(panier.frais_livraison_par_commande)} DH`,
+        formaterDH(panier.frais_livraison),
+        formaterDH(panier.frais_livraison_par_commande),
         groupes.length,
       )
-    : T.frais(`${formaterMontant(panier.frais_livraison)} DH`);
+    : T.frais(formaterDH(panier.frais_livraison));
 
   async function confirmer() {
     const commandes = await envoi.executer({
@@ -300,7 +300,14 @@ export function ValidationCommandePage() {
         <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
           <Card
             titre={T.recap}
-            description={plusieurs ? TEXTES_ACHAT.panier.plusieursMarchands(groupes.length) : TEXTES_ACHAT.chezMarchand(groupes[0].marchand_id)}
+            description={
+              <>
+                {plusieurs
+                  ? TEXTES_ACHAT.panier.plusieursMarchands(groupes.length)
+                  : TEXTES_ACHAT.chezMarchand(groupes[0].marchand_nom ?? panier.marchand_nom, groupes[0].marchand_id)}
+                {panier.marche_nom ? ` · ${panier.marche_nom}` : ''}
+              </>
+            }
           >
             {plusieurs ? <Alerte ton="info">{T.commandesSeparees(groupes.length)}</Alerte> : null}
             <div className="space-y-4">
@@ -309,7 +316,7 @@ export function ValidationCommandePage() {
                   {plusieurs ? (
                     <h3 className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-encre-500">
                       <Store aria-hidden="true" className="h-3.5 w-3.5" />
-                      {TEXTES_ACHAT.chezMarchand(groupe.marchand_id)}
+                      {TEXTES_ACHAT.chezMarchand(groupe.marchand_nom, groupe.marchand_id)}
                     </h3>
                   ) : null}
                   <ul className="divide-y divide-encre-100 text-sm">
@@ -317,9 +324,9 @@ export function ValidationCommandePage() {
                       <li key={ligne.stock_id} className="flex items-center justify-between gap-3 py-2.5">
                         <span>
                           <span className="font-semibold text-encre-900">{ligne.produit_nom}</span>{' '}
-                          <span className="text-encre-500">× {formaterKg(ligne.quantite_kg, 1)} kg</span>
+                          <span className="text-encre-500">× {formaterKg(ligne.quantite_kg)} kg</span>
                         </span>
-                        <span className="font-semibold tabular-nums">{formaterMontant(ligne.sous_total)} DH</span>
+                        <span className="font-semibold tabular-nums">{formaterDH(ligne.sous_total)}</span>
                       </li>
                     ))}
                   </ul>
@@ -362,20 +369,20 @@ export function ValidationCommandePage() {
             <dl className="space-y-2 text-sm">
               <div className="flex justify-between">
                 <dt className="text-encre-600">{TEXTES_ACHAT.panier.sousTotal}</dt>
-                <dd className="tabular-nums">{formaterMontant(panier.sous_total)} DH</dd>
+                <dd className="tabular-nums">{formaterDH(panier.sous_total)}</dd>
               </div>
               {livraison ? (
                 <div className="flex justify-between">
                   <dt className="text-encre-600">
                     {TEXTES_ACHAT.panier.fraisLivraison}
-                    {plusieurs ? <span className="block text-xs text-encre-500">{T.fraisDetail(`${formaterMontant(panier.frais_livraison_par_commande)} DH`, groupes.length)}</span> : null}
+                    {plusieurs ? <span className="block text-xs text-encre-500">{T.fraisDetail(formaterDH(panier.frais_livraison_par_commande), groupes.length)}</span> : null}
                   </dt>
-                  <dd className="tabular-nums">{formaterMontant(panier.frais_livraison)} DH</dd>
+                  <dd className="tabular-nums">{formaterDH(panier.frais_livraison)}</dd>
                 </div>
               ) : null}
               <div className="flex items-baseline justify-between border-t border-encre-100 pt-2">
                 <dt className="font-semibold text-encre-900">{T.total}</dt>
-                <dd className="font-display text-2xl font-semibold tabular-nums text-souk-800">{formaterMontant(total)} DH</dd>
+                <dd className="font-display text-2xl font-semibold tabular-nums text-souk-800">{formaterDH(total)}</dd>
               </div>
             </dl>
             <p className="text-xs text-encre-500">{TEXTES_ACHAT.panier.paiement}</p>

@@ -6,7 +6,7 @@ import {
   LIBELLES_STATUT_ABONNEMENT,
   dateDuJour,
   formaterDate,
-  formaterMontant,
+  formaterDH,
 } from '../../i18n/libelles';
 import { Alerte, Badge, Carte, Champ, Chargement, EtatVide } from '../../components/ui';
 import {
@@ -166,7 +166,7 @@ export function AbonnementsSection() {
                       {(abonnements.donnees ?? []).map((abonnement) => (
                         <tr key={abonnement.id}>
                           <td className={classesTd}>
-                            {formaterMontant(abonnement.montant)}
+                            {formaterDH(abonnement.montant)}
                           </td>
                           <td className={classesTd}>{formaterDate(abonnement.date_debut)}</td>
                           <td className={classesTd}>{formaterDate(abonnement.date_fin)}</td>

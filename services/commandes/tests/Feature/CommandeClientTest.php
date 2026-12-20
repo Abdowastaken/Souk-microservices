@@ -44,6 +44,9 @@ class CommandeClientTest extends TestCase
 
     private const AUTRE_MARCHE = '7202';
 
+    /** Si vrai, auth-users et marche ne répondent pas pour les noms d'affichage. */
+    private bool $annuairesEnPanne = false;
+
     /** Fiche interne simulée du marché (marche) : null = 404. */
     private ?array $marcheSimule = [
         'id' => self::MARCHE, 'nom' => 'Marché central de Casablanca', 'adresse' => 'Derb Omar',
@@ -91,9 +94,27 @@ class CommandeClientTest extends TestCase
             }
 
             if (str_contains($url, '/interne/marches/')) {
+                if ($this->annuairesEnPanne) {
+                    return Http::response(['erreur' => 'Service indisponible.'], 503);
+                }
+
                 return $this->marcheSimule === null
                     ? Http::response(['erreur' => 'Ressource introuvable.', 'code' => 'ressource_introuvable'], 404)
                     : Http::response(['marche' => $this->marcheSimule]);
+            }
+
+            if (preg_match('#/interne/marchands/(\d+)$#', $url, $m) === 1) {
+                if ($this->annuairesEnPanne) {
+                    return Http::response(['erreur' => 'Service indisponible.'], 500);
+                }
+
+                return Http::response(['marchand' => [
+                    'id' => $m[1],
+                    'prenom' => $m[1] === self::MARCHAND ? 'Youssef' : 'Salma',
+                    'nom' => $m[1] === self::MARCHAND ? 'El Amrani' : 'Bennani',
+                    'marche_id' => self::MARCHE,
+                    'statut' => 'actif',
+                ]]);
             }
 
             if (str_contains($url, '/interne/clients/')) {
@@ -238,6 +259,8 @@ class CommandeClientTest extends TestCase
             ->assertJsonPath('panier.marche_id', self::MARCHE)
             ->assertJsonPath('panier.nombre_marchands', 2)
             ->assertJsonPath('panier.lignes.1.marchand_id', '7102')
+            ->assertJsonPath('panier.lignes.1.marchand_nom', 'Salma Bennani')
+            ->assertJsonPath('panier.marche_nom', 'Marché central de Casablanca')
             ->assertJsonPath('panier.sous_total', '32.00')
             // Une commande, donc une course, par marchand.
             ->assertJsonPath('panier.frais_livraison_par_commande', '10.00')
@@ -246,8 +269,8 @@ class CommandeClientTest extends TestCase
             ->json('panier.marchands');
 
         $this->assertSame([
-            ['marchand_id' => self::MARCHAND, 'nombre_articles' => 1, 'sous_total' => '18.00', 'frais_livraison' => '10.00'],
-            ['marchand_id' => '7102', 'nombre_articles' => 1, 'sous_total' => '14.00', 'frais_livraison' => '10.00'],
+            ['marchand_id' => self::MARCHAND, 'nombre_articles' => 1, 'sous_total' => '18.00', 'marchand_nom' => 'Youssef El Amrani', 'frais_livraison' => '10.00'],
+            ['marchand_id' => '7102', 'nombre_articles' => 1, 'sous_total' => '14.00', 'marchand_nom' => 'Salma Bennani', 'frais_livraison' => '10.00'],
         ], $panier);
     }
 
@@ -371,8 +394,35 @@ class CommandeClientTest extends TestCase
 
         $this->withHeaders($this->client())->getJson('/api/commandes/client/'.$commande->id)->assertOk()
             ->assertJsonPath('commande.sous_total', '26.50')
+            ->assertJsonPath('commande.marchand_nom', 'Youssef El Amrani')
+            ->assertJsonPath('commande.marche_nom', 'Marché central de Casablanca')
             ->assertJsonPath('commande.actions', ['annuler'])
             ->assertJsonPath('commande.historique.0.statut', 'en_attente');
+    }
+
+    public function test_noms_marchand_et_marche_absents_si_les_annuaires_sont_en_panne(): void
+    {
+        $this->annuairesEnPanne = true;
+
+        $this->withHeaders($this->client())->postJson('/api/commandes/client/panier/lignes', [
+            'stock_id' => '501', 'quantite_kg' => 1,
+        ])->assertCreated()
+            ->assertJsonPath('panier.marchand_nom', null)
+            ->assertJsonPath('panier.marche_nom', null)
+            ->assertJsonPath('panier.marchands.0.marchand_nom', null)
+            ->assertJsonPath('panier.lignes.0.marchand_nom', null);
+
+        $commande = $this->commandeLivraison();
+
+        $this->withHeaders($this->client())->getJson('/api/commandes/client/'.$commande->id)
+            ->assertOk()
+            ->assertJsonPath('commande.marchand_nom', null)
+            ->assertJsonPath('commande.marche_nom', null);
+
+        $this->withHeaders($this->client())->getJson('/api/commandes/client/panier')
+            ->assertOk()
+            ->assertJsonPath('panier.marchand_nom', null)
+            ->assertJsonPath('panier.marche_nom', null);
     }
 
     public function test_validation_d_un_panier_multi_marchands_cree_une_commande_par_marchand(): void

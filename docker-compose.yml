@@ -38,11 +38,12 @@ x-laravel-environment: &laravel-environment
 
 # Réglages du dispatch des livreurs (services/livraison/config/livraison.php).
 x-livraison-reglages: &livraison-reglages
-  DELAI_OFFRE_S: ${DELAI_OFFRE_S:-30}
+  DELAI_OFFRE_S: ${DELAI_OFFRE_S:-180}
   MAX_OFFRES: ${MAX_OFFRES:-5}
+  DELAI_RECHERCHE_S: ${DELAI_RECHERCHE_S:-180}
   RAYON_PROCHE_M: ${RAYON_PROCHE_M:-100}
   DELAI_ATTENTE_CLIENT_MIN: ${DELAI_ATTENTE_CLIENT_MIN:-10}
-  POSITION_PEREMPTION_S: ${POSITION_PEREMPTION_S:-120}
+  POSITION_PEREMPTION_S: ${POSITION_PEREMPTION_S:-600}
 
 # Temps réel (services/notifications, Laravel Reverb). REVERB_HOST est l'hôte
 # vu par l'API et le consommateur (réseau Docker) ; le navigateur passe par la

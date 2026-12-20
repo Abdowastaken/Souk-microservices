@@ -4,7 +4,7 @@ import { SelecteurPosition } from '../../components/carte/SelecteurPosition';
 import { BORNES } from '../../config/carte';
 import { useAction } from '../../hooks/useAction';
 import { useRequete } from '../../hooks/useRequete';
-import { LIBELLES_STATUT_MARCHE, formaterMontant } from '../../i18n/libelles';
+import { LIBELLES_STATUT_MARCHE, formaterPourcentage } from '../../i18n/libelles';
 import { Alerte, Badge, Carte, Champ, Chargement, EtatVide, Input } from '../../components/ui';
 import { TEXTES_CARTE } from '../../i18n/textes';
 import {
@@ -324,7 +324,7 @@ export function MarchesSection() {
                         {LIBELLES_STATUT_MARCHE[marche.statut]}
                       </Badge>
                     </td>
-                    <td className={classesTd}>{formaterMontant(marche.tolerance_poids_pct)} %</td>
+                    <td className={classesTd}>{formaterPourcentage(marche.tolerance_poids_pct)}</td>
                     <td className={classesTd}>
                       {marche.seuil_alerte_strikes} / {marche.seuil_suspension_strikes}
                     </td>

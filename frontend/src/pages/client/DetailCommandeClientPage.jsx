@@ -114,7 +114,12 @@ export function DetailCommandeClientPage({ id }) {
               <Card titre={T.suivi}>
                 <HistoriqueCommande historique={commande.historique} />
               </Card>
-              <Card titre={T.produitsTitre} description={TEXTES_ACHAT.chezMarchand(commande.marchand_id)}>
+              <Card
+                titre={T.produitsTitre}
+                description={`${TEXTES_ACHAT.chezMarchand(commande.marchand_nom, commande.marchand_id)}${
+                  commande.marche_nom ? ` · ${commande.marche_nom}` : ''
+                }`}
+              >
                 <LignesCommande commande={commande} />
               </Card>
             </div>

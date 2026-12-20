@@ -52,6 +52,12 @@ export default defineConfig({
         target: cibleApi,
         changeOrigin: true,
       },
+      // Reverb (WebSocket temps réel) : même chemin que la gateway (/ws/app/...).
+      '/ws': {
+        target: cibleApi,
+        changeOrigin: true,
+        ws: true,
+      },
     },
   },
 });

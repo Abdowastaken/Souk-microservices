@@ -12,8 +12,10 @@ import {
   dateDuJour,
   formaterDate,
   formaterDateHeure,
+  formaterDH,
   formaterKg,
-  formaterMontant,
+  formaterPourcentage,
+  formaterPrixKg,
 } from '../../i18n/libelles';
 import {
   Alerte,
@@ -264,7 +266,7 @@ export function CommandesSection() {
                       {LIBELLES_MODE_LIVRAISON[commande.mode_livraison]}
                     </td>
                     <td className={classesTd}>
-                      {formaterMontant(commande.montant_total)}
+                      {formaterDH(commande.montant_total)}
                     </td>
                     <td className={classesTd}>
                       <Badge ton={TON_STATUT[commande.statut]}>
@@ -311,7 +313,7 @@ export function CommandesSection() {
       {detail ? (
         <Carte
           titre={`Commande #${detail.id}`}
-          description={`${LIBELLES_STATUT_COMMANDE[detail.statut]} — ${formaterMontant(detail.montant_paye)} payés sur ${formaterMontant(detail.montant_total)}.`}
+          description={`${LIBELLES_STATUT_COMMANDE[detail.statut]} — ${formaterDH(detail.montant_paye)} payés sur ${formaterDH(detail.montant_total)}.`}
           actions={
             <button
               type="button"
@@ -346,7 +348,7 @@ export function CommandesSection() {
                   {LIBELLES_STATUT_PAIEMENT[detail.statut_paiement]}
                 </p>
                 <p className="text-xs text-encre-500">
-                  Reste dû : {formaterMontant(restantDu)}
+                  Reste dû : {formaterDH(restantDu)}
                 </p>
               </div>
               <div className="rounded-lg border border-encre-200 bg-encre-50 p-3">
@@ -382,9 +384,9 @@ export function CommandesSection() {
                           ? `${formaterKg(ligne.quantite_recue_kg)} kg`
                           : '—'}
                       </td>
-                      <td className={classesTd}>{formaterMontant(ligne.prix_kg)}</td>
+                      <td className={classesTd}>{formaterPrixKg(ligne.prix_kg)}</td>
                       <td className={classesTd}>
-                        {formaterMontant(ligne.montant_ligne)}
+                        {formaterDH(ligne.montant_ligne)}
                       </td>
                     </tr>
                   ))}
@@ -413,7 +415,7 @@ export function CommandesSection() {
                         <span className="text-xs text-encre-500">
                           Attendu {formaterKg(reclamation.poids_attendu_kg)} kg ·
                           reçu {formaterKg(reclamation.poids_recu_kg)} kg · écart{' '}
-                          {formaterKg(reclamation.ecart_pct, 2)} %
+                          {formaterPourcentage(reclamation.ecart_pct)}
                         </span>
                       </div>
                       {reclamation.description ? (
@@ -435,7 +437,7 @@ export function CommandesSection() {
                 <ul className="space-y-1 text-sm text-encre-700">
                   {(detail.paiements ?? []).map((p) => (
                     <li key={p.id}>
-                      {formaterMontant(p.montant)} —{' '}
+                      {formaterDH(p.montant)} —{' '}
                       {LIBELLES_MODE_PAIEMENT[p.mode]} le {formaterDate(p.date_paiement)}
                     </li>
                   ))}

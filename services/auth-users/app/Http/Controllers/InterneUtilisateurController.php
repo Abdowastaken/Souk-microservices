@@ -12,7 +12,8 @@ use Illuminate\Http\JsonResponse;
  *  - clients/{id} : commandes copie nom et prénom dans la commande et préremplit
  *    le contact. Jamais le CIN, l'email ni l'adresse complète.
  *  - marchands/{id} : stock-ventes rattache les stocks existants au marché
- *    du marchand (commande stocks:rattacher-marches).
+ *    du marchand (commande stocks:rattacher-marches) et affiche son nom aux
+ *    clients (prénom et nom uniquement, jamais le CIN ni l'email) ;
  *  - livreurs/{id} : livraison vérifie la validation du livreur avant chaque
  *    action et lit son marché ; prénom, nom et téléphone sont montrés au
  *    marchand après acceptation d'une course. Jamais le CIN ni l'email.
@@ -56,6 +57,8 @@ class InterneUtilisateurController extends Controller
         return response()->json([
             'marchand' => [
                 'id' => (string) $utilisateur->id,
+                'prenom' => $utilisateur->prenom,
+                'nom' => $utilisateur->nom,
                 'marche_id' => $utilisateur->marche_id !== null ? (string) $utilisateur->marche_id : null,
                 'statut' => $utilisateur->statut,
             ],

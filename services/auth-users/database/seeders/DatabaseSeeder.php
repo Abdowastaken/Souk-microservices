@@ -101,6 +101,78 @@ class DatabaseSeeder extends Seeder
         if (app()->environment(['local', 'demo'])) {
             $this->call(DemoStatistiquesSeeder::class);
         }
+
+        // Marché 2 (Rabat) : identifiants explicites et stables pour rester alignés
+        // avec marche_db et stock_ventes_db, même après un historique local.
+        $this->compteStable(
+            51, '0600000012', 'responsable2@souk.ma', 'Kabbaj', 'Yasmine',
+            'responsable', 2, 'AB100012', ['ville' => 'Rabat'],
+        );
+        $this->compteStable(
+            52, '0600000013', 'marchand3@souk.ma', 'Tahiri', 'Othmane',
+            'marchand', 2, 'AB100013', ['ville' => 'Rabat'],
+        );
+        $this->compteStable(
+            53, '0600000014', 'marchand4@souk.ma', 'Cherkaoui', 'Imane',
+            'marchand', 2, 'AB100014', ['ville' => 'Rabat'],
+        );
+        $livreur3 = $this->compteStable(
+            54, '0600000015', 'livreur3@souk.ma', 'Fassi', 'Reda',
+            'livreur', 2, 'AB100015', ['ville' => 'Rabat'],
+        );
+
+        Livreur::updateOrCreate(
+            ['utilisateur_id' => $livreur3->id],
+            [
+                'type_vehicule' => 'moto',
+                'zone_livraison' => 'Agdal, Hassan, Océan',
+                'statut_validation' => 'valide',
+                'valide_par' => $admin->id,
+                'date_validation' => now(),
+                'motif_refus' => null,
+            ],
+        );
+    }
+
+    /**
+     * Compte créé avec un identifiant explicite s'il n'existe pas encore (jamais
+     * de décalage d'auto-increment entre une base neuve et une base locale).
+     *
+     * @param  array<string, mixed>  $complements
+     */
+    private function compteStable(
+        int $id,
+        string $telephone,
+        string $email,
+        string $nom,
+        string $prenom,
+        string $role,
+        ?int $marcheId,
+        string $cin,
+        array $complements = [],
+    ): Utilisateur {
+        $existant = Utilisateur::where('telephone', $telephone)->first();
+
+        if ($existant) {
+            return $existant;
+        }
+
+        $utilisateur = new Utilisateur($complements + [
+            'nom' => $nom,
+            'prenom' => $prenom,
+            'cin' => $cin,
+            'email' => $email,
+            'ville' => 'Casablanca',
+            'mot_de_passe' => self::MOT_DE_PASSE,
+            'role' => $role,
+            'marche_id' => $marcheId,
+            'statut' => 'actif',
+            'telephone' => $telephone,
+        ]);
+        $utilisateur->id = $id;
+        $utilisateur->save();
+
+        return $utilisateur;
     }
 
     /**

@@ -28,7 +28,11 @@ use Illuminate\Support\Facades\DB;
  */
 class ServicePanier
 {
-    public function __construct(private readonly ClientStock $stock) {}
+    public function __construct(
+        private readonly ClientStock $stock,
+        private readonly ClientAuthUsers $authUsers,
+        private readonly ClientMarche $marches,
+    ) {}
 
     /**
      * @return array<string, mixed>
@@ -261,7 +265,9 @@ class ServicePanier
         if ($lignesPanier->isEmpty()) {
             return [
                 'marchand_id' => null,
+                'marchand_nom' => null,
                 'marche_id' => null,
+                'marche_nom' => null,
                 'marchands' => [],
                 'nombre_marchands' => 0,
                 'lignes' => [],
@@ -282,6 +288,15 @@ class ServicePanier
         $marcheId = null;
         /** @var array<string, array{marchand_id: string, nombre_articles: int, sous_total: string}> $marchands */
         $marchands = [];
+        /** @var array<string, string|null> $nomsMarchands */
+        $nomsMarchands = [];
+        $nomMarchand = function (?string $id) use (&$nomsMarchands): ?string {
+            if ($id === null || $id === '') {
+                return null;
+            }
+
+            return $nomsMarchands[$id] ??= $this->authUsers->nomMarchand($id);
+        };
 
         foreach ($lignesPanier as $ligne) {
             $stockId = (string) $ligne->stock_id;
@@ -321,6 +336,7 @@ class ServicePanier
             $lignes[] = [
                 'stock_id' => $stockId,
                 'marchand_id' => $marchandId,
+                'marchand_nom' => $nomMarchand($marchandId),
                 'produit_id' => $stock !== null ? (string) $stock['produit_id'] : null,
                 'produit_nom' => $stock['produit_nom'] ?? null,
                 'quantite_kg' => $quantite,
@@ -336,13 +352,18 @@ class ServicePanier
         // livraison du panier sont ceux d'une commande multipliés par le
         // nombre de marchands.
         $nombreMarchands = count($marchands);
+        $marcheNom = $marcheId !== null ? $this->marches->nomMarche((string) $marcheId) : null;
+        $marchandUnique = $nombreMarchands === 1 ? (string) array_key_first($marchands) : null;
 
         return [
             // marchand_id : le marchand unique du panier, null s'il y en a plusieurs.
-            'marchand_id' => $nombreMarchands === 1 ? (string) array_key_first($marchands) : null,
+            'marchand_id' => $marchandUnique,
+            'marchand_nom' => $nomMarchand($marchandUnique),
             'marche_id' => $marcheId !== null ? (string) $marcheId : null,
+            'marche_nom' => $marcheNom,
             'marchands' => array_values(array_map(fn (array $m) => [
                 ...$m,
+                'marchand_nom' => $nomMarchand((string) $m['marchand_id']),
                 'frais_livraison' => $fraisLivraison,
             ], $marchands)),
             'nombre_marchands' => $nombreMarchands,

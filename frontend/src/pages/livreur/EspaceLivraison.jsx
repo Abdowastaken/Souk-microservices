@@ -234,8 +234,8 @@ function CourseEnCours({ donnees, position, vehicule, onChange }) {
           </Info>
           {course.note_client ? <Info libelle={T.course.note}>{course.note_client}</Info> : null}
           <Info libelle={T.course.marche}>{course.marche_nom ?? '—'}</Info>
-          <Info libelle={T.course.frais}>{course.frais_livraison == null ? '—' : formaterDH(course.frais_livraison, 2)}</Info>
-          <Info libelle={T.course.montant}>{course.montant_total == null ? '—' : formaterDH(course.montant_total, 2)}</Info>
+          <Info libelle={T.course.frais}>{course.frais_livraison == null ? '—' : formaterDH(course.frais_livraison)}</Info>
+          <Info libelle={T.course.montant}>{course.montant_total == null ? '—' : formaterDH(course.montant_total)}</Info>
         </dl>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start">

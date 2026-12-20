@@ -4,7 +4,7 @@ import { useRequete } from '../../hooks/useRequete';
 import {
   LIBELLES_STATUT_LOYER,
   formaterDate,
-  formaterMontant,
+  formaterDH,
 } from '../../i18n/libelles';
 import { Alerte, Badge, Carte, Chargement, EtatVide } from '../../components/ui';
 import {
@@ -74,7 +74,7 @@ export function LoyersMarchandSection() {
                     ) : null}
                   </td>
                   <td className={classesTd}>{loyer.mois.slice(0, 7)}</td>
-                  <td className={classesTd}>{formaterMontant(loyer.montant)}</td>
+                  <td className={classesTd}>{formaterDH(loyer.montant)}</td>
                   <td className={classesTd}>
                     <Badge
                       ton={
