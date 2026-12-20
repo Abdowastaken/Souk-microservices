@@ -1,4 +1,4 @@
-# Configuration partagée par les 5 microservices.
+# Configuration partagée par les 6 microservices.
 # Les valeurs sont celles de l'environnement de démonstration local Docker Desktop.
 apiVersion: v1
 kind: ConfigMap
@@ -49,3 +49,4 @@ stringData:
   APP_KEY_CATALOGUE: base64:4WrwaE+7r519sclbIp7O44mOxQ5fWPZaGlcOcRyu2XA=
   APP_KEY_COMMANDES: base64:TrpbtfcWr/YFO6G3pntOCyYuVtXlAL16Ve8eQ8bJAKA=
   APP_KEY_STOCK_VENTES: base64:uwbstb7SLtI589iyiySSLEh2h1KcQtsA5QVo/kGsz7o=
+  APP_KEY_LIVRAISON: base64:Rp45UxSJke619lLG8na7Uyo2WRK4PF1y5Zw84AOwiT8=
