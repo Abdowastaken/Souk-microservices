@@ -1,0 +1,111 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Utilisateur;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Tests\TestCase;
+
+class InterneUtilisateurTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['souk.service_token' => 'jeton-service-test']);
+    }
+
+    private function compte(string $role, array $attributs = []): Utilisateur
+    {
+        return Utilisateur::create(array_merge([
+            'nom' => 'Bennani',
+            'prenom' => 'Salma',
+            'date_naissance' => '1990-04-12',
+            'sexe' => 'femme',
+            'cin' => fake()->unique()->numerify('IN######'),
+            'telephone' => fake()->unique()->numerify('07########'),
+            'email' => fake()->unique()->numerify('interne####@test.souk.ma'),
+            'adresse' => '4 rue des Orangers',
+            'ville' => 'Fès',
+            'mot_de_passe' => 'MotDePasse123!',
+            'role' => $role,
+            'marche_id' => in_array($role, ['responsable', 'marchand', 'livreur'], true) ? 1 : null,
+            'statut' => 'actif',
+        ], $attributs));
+    }
+
+    private function service(): array
+    {
+        return ['X-Service-Token' => 'jeton-service-test'];
+    }
+
+    public function test_client_interne_expose_seulement_nom_prenom_telephone_ville(): void
+    {
+        $client = $this->compte('client');
+
+        $reponse = $this->withHeaders($this->service())
+            ->getJson('/interne/clients/'.$client->id)
+            ->assertOk()
+            ->assertJsonPath('client.id', (string) $client->id)
+            ->assertJsonPath('client.prenom', 'Salma')
+            ->assertJsonPath('client.nom', 'Bennani')
+            ->assertJsonPath('client.ville', 'Fès')
+            ->assertJsonPath('client.telephone', $client->telephone);
+
+        $this->assertEqualsCanonicalizing(
+            ['id', 'prenom', 'nom', 'telephone', 'ville', 'statut'],
+            array_keys($reponse->json('client')),
+        );
+
+        $corps = $reponse->getContent();
+        $this->assertStringNotContainsString($client->email, $corps);
+        $this->assertStringNotContainsString('rue des Orangers', $corps);
+        $this->assertStringNotContainsString((string) $client->getRawOriginal('cin'), $corps);
+    }
+
+    public function test_client_interne_exige_le_jeton_de_service(): void
+    {
+        $client = $this->compte('client');
+
+        $this->getJson('/interne/clients/'.$client->id)
+            ->assertUnauthorized()
+            ->assertJsonPath('code', 'jeton_service_invalide');
+
+        $this->withHeaders(['X-Service-Token' => 'mauvais'])
+            ->getJson('/interne/clients/'.$client->id)
+            ->assertUnauthorized();
+    }
+
+    public function test_client_interne_404_pour_un_autre_role(): void
+    {
+        $marchand = $this->compte('marchand');
+
+        $this->withHeaders($this->service())
+            ->getJson('/interne/clients/'.$marchand->id)
+            ->assertNotFound()
+            ->assertJsonPath('code', 'client_introuvable');
+    }
+
+    public function test_marchand_interne_donne_son_marche(): void
+    {
+        $marchand = $this->compte('marchand', ['marche_id' => 1]);
+
+        $this->withHeaders($this->service())
+            ->getJson('/interne/marchands/'.$marchand->id)
+            ->assertOk()
+            ->assertExactJson(['marchand' => [
+                'id' => (string) $marchand->id,
+                'marche_id' => '1',
+                'statut' => 'actif',
+            ]]);
+
+        $client = $this->compte('client');
+
+        $this->withHeaders($this->service())
+            ->getJson('/interne/marchands/'.$client->id)
+            ->assertNotFound()
+            ->assertJsonPath('code', 'marchand_introuvable');
+    }
+}

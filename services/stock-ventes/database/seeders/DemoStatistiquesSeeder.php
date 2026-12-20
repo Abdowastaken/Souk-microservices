@@ -20,6 +20,9 @@ use Illuminate\Support\Facades\DB;
  */
 class DemoStatistiquesSeeder extends Seeder
 {
+    /** Marché des marchands de démonstration (comptes 0600000003 et 0600000004). */
+    private const MARCHE_DEMO = '1';
+
     /** marchand => [produit_id, nom, quantité, prix de vente, seuil d'alerte] */
     private const STOCKS = [
         '3' => [
@@ -49,15 +52,23 @@ class DemoStatistiquesSeeder extends Seeder
                 $modeles = [];
 
                 foreach ($stocks as [$produitId, $nom, $quantite, $prix, $seuil]) {
-                    $modeles[] = Stock::firstOrCreate(
+                    $stock = Stock::firstOrCreate(
                         ['marchand_id' => $marchandId, 'produit_id' => $produitId],
                         [
+                            'marche_id' => self::MARCHE_DEMO,
                             'produit_nom' => $nom,
                             'quantite_kg' => $quantite,
                             'prix_vente_kg' => $prix,
                             'seuil_alerte_kg' => $seuil,
                         ],
                     );
+
+                    // Stock existant d'avant SOUK-36 : seul le marché est complété.
+                    if ($stock->marche_id === null) {
+                        $stock->update(['marche_id' => self::MARCHE_DEMO]);
+                    }
+
+                    $modeles[] = $stock;
                 }
 
                 for ($decalage = 5; $decalage >= 0; $decalage--) {

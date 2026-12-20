@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\InterneFournisseurController;
+use App\Http\Controllers\InterneUtilisateurController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -21,4 +22,14 @@ Route::middleware('service')->group(function () {
         ->name('interne.fournisseurs.par_utilisateur');
     Route::get('fournisseurs/{fournisseur}', [InterneFournisseurController::class, 'montrer'])
         ->name('interne.fournisseurs.montrer');
+
+    // commandes : copie nom et prénom du client (jamais CIN, email ni adresse).
+    Route::get('clients/{id}', [InterneUtilisateurController::class, 'client'])
+        ->whereNumber('id')
+        ->name('interne.clients.montrer');
+
+    // stock-ventes : marché d'un marchand (rattachement des stocks existants).
+    Route::get('marchands/{id}', [InterneUtilisateurController::class, 'marchand'])
+        ->whereNumber('id')
+        ->name('interne.marchands.montrer');
 });

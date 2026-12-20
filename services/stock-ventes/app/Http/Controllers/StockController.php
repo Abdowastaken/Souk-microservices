@@ -47,8 +47,15 @@ class StockController extends Controller
     {
         $this->exigerProprietaire($request, $stock);
 
+        $donnees = $request->validated();
+
+        // Le marché du stock suit celui du marchand (claim marche_id du JWT).
+        if (UtilisateurConnecte::marcheId($request) !== null) {
+            $donnees['marche_id'] = (string) UtilisateurConnecte::marcheId($request);
+        }
+
         return response()->json([
-            'stock' => new StockResource($this->service->mettreAJour($stock, $request->validated())),
+            'stock' => new StockResource($this->service->mettreAJour($stock, $donnees)),
         ]);
     }
 

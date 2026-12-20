@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\Http;
 /**
  * Client REST vers auth-users (URL interne Docker, jeton de service).
  * commandes n'accède jamais à utilisateurs_db : il demande le profil
- * fournisseur au service propriétaire, avec timeout court et échec explicite.
+ * fournisseur, ou l'identité minimale d'un client, au service propriétaire,
+ * avec timeout court et échec explicite.
  */
 class ClientAuthUsers
 {
@@ -30,9 +31,20 @@ class ClientAuthUsers
     }
 
     /**
+     * Client final : prénom, nom, téléphone et ville uniquement (jamais le CIN,
+     * l'email ni l'adresse complète).
+     *
+     * @return array{id: string, prenom: string|null, nom: string|null, telephone: string|null, ville: string|null, statut: string}|null
+     */
+    public function client(string $clientId): ?array
+    {
+        return $this->appeler('/interne/clients/'.$clientId, 'client');
+    }
+
+    /**
      * @return array<string, mixed>|null
      */
-    private function appeler(string $chemin): ?array
+    private function appeler(string $chemin, string $cle = 'fournisseur'): ?array
     {
         $url = rtrim((string) config('souk.urls.auth_users'), '/').$chemin;
 
@@ -53,8 +65,8 @@ class ClientAuthUsers
             throw new ServiceIndisponible('auth-users a refusé la requête interne (HTTP '.$reponse->status().').');
         }
 
-        $fournisseur = $reponse->json('fournisseur');
+        $donnees = $reponse->json($cle);
 
-        return is_array($fournisseur) ? $fournisseur : null;
+        return is_array($donnees) ? $donnees : null;
     }
 }

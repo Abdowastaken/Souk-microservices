@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useParams } from 'react-router-dom';
 import { KeyRound, Save, ShieldCheck, ShieldOff } from 'lucide-react';
 import { authApi } from '../../api/authApi';
 import { useAuth } from '../../context/AuthContext';
@@ -14,13 +15,42 @@ import {
 } from '../../i18n/libelles';
 import { TEXTES_CLIENT, TITRES_ESPACE } from '../../i18n/textes';
 import { Alerte, Badge, Button, Card, EnTetePage, Input, Select } from '../../components/ui';
+import { CatalogueStocks, FicheProduitStocks } from '../../components/catalogue/CatalogueStocks';
+import { BarreClient } from './BarreClient';
+import { DetailCommandeClientPage } from './DetailCommandeClientPage';
+import { HistoriqueCommandesPage } from './HistoriqueCommandesPage';
+import { PanierPage } from './PanierPage';
+import { ValidationCommandePage } from './ValidationCommandePage';
 
 const T = TEXTES_CLIENT;
 const options = (libelles) => Object.entries(libelles).map(([valeur, libelle]) => ({ valeur, libelle }));
 
-/** Espace client : profil (PUT /auth/moi/profil), mot de passe, consentement. */
+const SECTIONS_ACHAT = ['achats', 'panier', 'commandes'];
+
+/** Contenu d'achat : catalogue des marchands, panier (et sa validation), commandes. */
+function SectionAchat({ section, id }) {
+  if (section === 'achats') {
+    return id ? (
+      <FicheProduitStocks produitId={id} lienRetour="/client" />
+    ) : (
+      <CatalogueStocks lienProduit={(produitId) => `/client/achats/${produitId}`} />
+    );
+  }
+
+  if (section === 'panier') {
+    return id === 'validation' ? <ValidationCommandePage /> : <PanierPage />;
+  }
+
+  return id ? <DetailCommandeClientPage key={id} id={id} /> : <HistoriqueCommandesPage />;
+}
+
+/**
+ * Espace client : achats chez les marchands (catalogue, panier, commandes)
+ * puis profil (PUT /auth/moi/profil), mot de passe et consentement.
+ */
 export function ClientPage() {
   const section = useSection('client');
+  const { id } = useParams();
   const { utilisateur } = useAuth();
   const [titre, description] = TITRES_ESPACE.client;
 
@@ -28,6 +58,12 @@ export function ClientPage() {
     <div className="space-y-6">
       <EnTetePage titre={titre} description={description} />
       {!utilisateur.client ? <Alerte>{T.profilAbsent}</Alerte> : null}
+      {SECTIONS_ACHAT.includes(section) ? (
+        <>
+          <BarreClient />
+          <SectionAchat section={section} id={id} />
+        </>
+      ) : null}
       {section === 'profil' ? <ProfilSection utilisateur={utilisateur} /> : null}
       {section === 'securite' ? <MotDePasseSection /> : null}
       {section === 'donnees' && utilisateur.client ? <ConsentementSection client={utilisateur.client} /> : null}

@@ -36,4 +36,16 @@ return [
         'stock_ventes' => env('STOCK_VENTES_URL', 'http://stock-ventes:8000'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Commandes client (SOUK-36)
+    |--------------------------------------------------------------------------
+    |
+    | Frais de livraison forfaitaires en DH (0 pour un retrait), ajoutés au
+    | montant de la commande. Paiement à la remise : pas de paiement en ligne.
+    |
+    */
+
+    'frais_livraison_dh' => (string) env('FRAIS_LIVRAISON_DH', '10'),
+
 ];

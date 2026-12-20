@@ -18,9 +18,9 @@ class ConsommeEvenements extends Command
 {
     protected $signature = 'rabbitmq:consommer {--queue= : Nom de la queue (défaut : souk.stock-ventes.evenements)}';
 
-    protected $description = 'Consomme commande.receptionnee et alimente le stock des marchands';
+    protected $description = 'Consomme commande.receptionnee (stock) et commande.client.terminee (vente en ligne)';
 
-    private const ROUTING_KEYS = ['commande.receptionnee'];
+    private const ROUTING_KEYS = ['commande.receptionnee', 'commande.client.terminee'];
 
     public function handle(TraitementEvenements $traitement): int
     {

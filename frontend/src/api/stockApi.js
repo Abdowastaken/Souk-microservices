@@ -51,7 +51,38 @@ async function statistiques(mois) {
   return data;
 }
 
+/**
+ * Public (sans compte) : produits en vente chez les marchands, au prix de détail.
+ * Réponse : { produits: [{ stock_id, produit_id, produit_nom, categorie,
+ * marchand_id, marche_id, prix_vente_kg, quantite_disponible_kg }], pagination }.
+ */
+async function produitsPublics(filtres = {}, signal) {
+  const { data } = await clientApi.get('/stock/public/produits', {
+    signal,
+    params: {
+      marche_id: filtres.marche_id || undefined,
+      categorie: filtres.categorie || undefined,
+      q: filtres.q || undefined,
+      tri: filtres.tri || undefined,
+      page: filtres.page || undefined,
+      per_page: filtres.par_page || undefined,
+    },
+  });
+  return data;
+}
+
+/** Public : un produit et ses stocks chez les marchands, du moins cher au plus cher. */
+async function produitPublic(produitId, filtres = {}, signal) {
+  const { data } = await clientApi.get(`/stock/public/produits/${produitId}`, {
+    signal,
+    params: { marche_id: filtres.marche_id || undefined },
+  });
+  return data;
+}
+
 export const stockApi = {
+  produitsPublics,
+  produitPublic,
   statistiques,
   listerStocks,
   listerAlertes,

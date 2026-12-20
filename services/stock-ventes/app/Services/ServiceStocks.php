@@ -16,10 +16,14 @@ use Illuminate\Support\Facades\DB;
 class ServiceStocks
 {
     /**
-     * @param  array{prix_vente_kg?: string|int|float, seuil_alerte_kg?: string|int|float}  $donnees
+     * @param  array{prix_vente_kg?: string|int|float, seuil_alerte_kg?: string|int|float, marche_id?: string|null}  $donnees
      */
     public function mettreAJour(Stock $stock, array $donnees): Stock
     {
+        if (($donnees['marche_id'] ?? null) !== null) {
+            $stock->marche_id = (string) $donnees['marche_id'];
+        }
+
         if (array_key_exists('prix_vente_kg', $donnees)) {
             $stock->prix_vente_kg = Montant::arrondir((string) $donnees['prix_vente_kg']);
         }

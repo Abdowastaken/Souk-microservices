@@ -11,5 +11,6 @@
     <include file="changelogs/stock_ventes_db/004-mouvements-stock.sql" relativeToChangelogFile="true"/>
     <include file="changelogs/stock_ventes_db/005-evenements-traites.sql" relativeToChangelogFile="true"/>
     <include file="changelogs/stock_ventes_db/006-index-statistiques.sql" relativeToChangelogFile="true"/>
+    <include file="changelogs/stock_ventes_db/007-commande-client.sql" relativeToChangelogFile="true"/>
 
 </databaseChangeLog>

@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Vente de détail (stock_ventes_db.ventes) : brouillon, confirmée ou annulée.
+ * canal : « caisse » (point de vente) ou « en_ligne » (commande client
+ * terminée, créée par l'événement commande.client.terminee).
  */
 class Vente extends Model
 {
@@ -18,6 +20,8 @@ class Vente extends Model
         'marchand_id',
         'total',
         'statut',
+        'canal',
+        'commande_client_id',
         'confirmee_le',
     ];
 
@@ -25,6 +29,7 @@ class Vente extends Model
         'id' => 'string',
         'marchand_id' => 'string',
         'total' => 'decimal:2',
+        'commande_client_id' => 'string',
         'confirmee_le' => 'datetime',
         'created_at' => 'datetime',
     ];
