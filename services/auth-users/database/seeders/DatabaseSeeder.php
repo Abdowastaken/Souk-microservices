@@ -96,6 +96,11 @@ class DatabaseSeeder extends Seeder
                 'motif_refus' => null,
             ],
         );
+
+        // Historique de démonstration pour les statistiques : jamais hors local / démo.
+        if (app()->environment(['local', 'demo'])) {
+            $this->call(DemoStatistiquesSeeder::class);
+        }
     }
 
     /**

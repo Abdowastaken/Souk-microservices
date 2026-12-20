@@ -3,6 +3,7 @@
 use App\Http\Controllers\CommandeController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\ReclamationController;
+use App\Http\Controllers\StatistiquesController;
 use App\Http\Controllers\StrikeController;
 use Illuminate\Support\Facades\Route;
 
@@ -34,6 +35,11 @@ Route::prefix('commandes')->group(function () {
 
         // Lecture selon le rôle (marchand / fournisseur / responsable / admin).
         Route::get('/', [CommandeController::class, 'index'])->name('commandes.index');
+
+        // Statistiques, avec le périmètre de la liste (route statique avant {commande}).
+        Route::get('statistiques', [StatistiquesController::class, 'index'])
+            ->middleware('role:admin,responsable,fournisseur,marchand')
+            ->name('commandes.statistiques');
 
         // Réclamations (routes statiques déclarées avant {commande}).
         Route::get('reclamations', [ReclamationController::class, 'index'])

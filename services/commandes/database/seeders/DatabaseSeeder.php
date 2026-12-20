@@ -7,11 +7,13 @@ use Illuminate\Database\Seeder;
 class DatabaseSeeder extends Seeder
 {
     /**
-     * Les données de démonstration seront ajoutées phase par phase, en respectant
-     * le vocabulaire français du domaine (voir bd.sql et AGENTS.md).
+     * Les commandes n'ont pas de référentiel propre : le jeu de démonstration
+     * (historique de 6 mois pour les statistiques) n'est semé qu'en local / démo.
      */
     public function run(): void
     {
-        //
+        if (app()->environment(['local', 'demo'])) {
+            $this->call(DemoStatistiquesSeeder::class);
+        }
     }
 }

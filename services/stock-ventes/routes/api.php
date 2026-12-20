@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\HealthController;
+use App\Http\Controllers\StatistiquesController;
 use App\Http\Controllers\StockController;
 use App\Http\Controllers\VenteController;
 use Illuminate\Support\Facades\Route;
@@ -22,6 +23,8 @@ Route::prefix('stock')->group(function () {
     Route::get('health', HealthController::class)->name('stock.health');
 
     Route::middleware(['jwt', 'role:marchand'])->group(function () {
+        Route::get('statistiques', [StatistiquesController::class, 'index'])->name('stock.statistiques');
+
         Route::get('stocks', [StockController::class, 'index'])->name('stocks.index');
         Route::get('stocks/alertes', [StockController::class, 'alertes'])->name('stocks.alertes');
         Route::put('stocks/{stock}', [StockController::class, 'update'])->name('stocks.update');

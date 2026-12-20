@@ -1,11 +1,13 @@
 <?php
 
 use App\Http\Controllers\AdminFournisseurController;
+use App\Http\Controllers\AdminStatistiquesController;
 use App\Http\Controllers\AdminUtilisateurController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\LivreurValidationController;
 use App\Http\Controllers\MotDePasseController;
+use App\Http\Controllers\ProfilClientController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -37,6 +39,13 @@ Route::prefix('auth')->group(function () {
         Route::post('deconnexion', [AuthController::class, 'deconnexion'])->name('auth.deconnexion');
     });
 
+    // Espace du client : coordonnées, profil d'analyse, mot de passe, consentement.
+    Route::middleware(['jwt', 'role:client'])->prefix('moi')->group(function () {
+        Route::put('profil', [ProfilClientController::class, 'modifier'])->name('auth.moi.profil');
+        Route::post('mot-de-passe', [ProfilClientController::class, 'changerMotDePasse'])->name('auth.moi.mot_de_passe');
+        Route::put('consentement', [ProfilClientController::class, 'consentement'])->name('auth.moi.consentement');
+    });
+
     // Validation des livreurs : un admin traite tous les marchés, un
     // responsable uniquement le sien (voir LivreurValidationController).
     Route::middleware(['jwt', 'role:admin,responsable'])->group(function () {
@@ -54,6 +63,8 @@ Route::prefix('auth')->group(function () {
             ->name('admin.fournisseurs.valider');
         Route::post('fournisseurs/{fournisseur}/refuser', [AdminFournisseurController::class, 'refuser'])
             ->name('admin.fournisseurs.refuser');
+
+        Route::get('statistiques', [AdminStatistiquesController::class, 'index'])->name('admin.statistiques');
 
         Route::get('utilisateurs', [AdminUtilisateurController::class, 'index'])->name('admin.utilisateurs.index');
         Route::post('utilisateurs/{utilisateur}/suspendre', [AdminUtilisateurController::class, 'suspendre'])

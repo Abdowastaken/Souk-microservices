@@ -70,5 +70,10 @@ class DatabaseSeeder extends Seeder
                 ['montant' => $boutique->loyer_mensuel, 'statut' => 'a_payer'],
             );
         }
+
+        // Historique de démonstration pour les statistiques : jamais hors local / démo.
+        if (app()->environment(['local', 'demo'])) {
+            $this->call(DemoStatistiquesSeeder::class);
+        }
     }
 }
