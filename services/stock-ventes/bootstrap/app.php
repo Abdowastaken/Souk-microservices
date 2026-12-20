@@ -94,10 +94,16 @@ return Application::configure(basePath: dirname(__DIR__))
         });
 
         $exceptions->render(function (ConflitMetier $e) {
-            return response()->json([
+            $corps = [
                 'erreur' => $e->getMessage(),
                 'code' => $e->codeErreur,
-            ], $e->statut);
+            ];
+
+            if ($e->details !== null) {
+                $corps['details'] = $e->details;
+            }
+
+            return response()->json($corps, $e->statut);
         });
 
         $exceptions->render(function (ServiceIndisponible $e) {

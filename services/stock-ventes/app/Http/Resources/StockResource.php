@@ -12,6 +12,7 @@ class StockResource extends JsonResource
         return [
             'id' => (string) $this->id,
             'marchand_id' => (string) $this->marchand_id,
+            'marche_id' => $this->marche_id,
             'produit_id' => (string) $this->produit_id,
             'produit_nom' => $this->produit_nom,
             'quantite_kg' => $this->quantite_kg,

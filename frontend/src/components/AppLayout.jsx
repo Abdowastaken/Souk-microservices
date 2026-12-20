@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ChevronRight, LogOut, Menu, X } from 'lucide-react';
+import { EVENEMENT_COMMANDES_CLIENT, commandesClientApi } from '../api/commandesClientApi';
 import { useAuth } from '../context/AuthContext';
+import { usePanier } from '../context/PanierContext';
 import { accueilPourRole, cheminSection } from '../config/acces';
 import { ICONE_CATALOGUE, sectionActive, sectionsDuRole } from '../config/navigation';
 import { LIBELLES_ROLE } from '../i18n/libelles';
@@ -14,8 +16,49 @@ function initialesDe(utilisateur) {
   return nom.split(' ').map((mot) => mot[0]).slice(0, 2).join('').toUpperCase();
 }
 
+const INTERVALLE_COMPTEURS_MS = 60_000;
+
+/**
+ * Pastilles de la barre latérale, lues dans l'API : articles du panier
+ * (client) et commandes en attente d'une décision de stock (marchand).
+ * Un compteur qui ne se charge pas n'affiche simplement rien.
+ */
+function useCompteurs(role) {
+  const { nombreArticles } = usePanier();
+  const [decisions, setDecisions] = useState(0);
+
+  useEffect(() => {
+    if (role !== 'marchand') {
+      return undefined;
+    }
+
+    let actif = true;
+    const lire = () =>
+      commandesClientApi
+        .listerRecues({ decision_stock: 'en_attente', par_page: 1 })
+        .then((donnees) => actif && setDecisions(donnees.pagination?.total ?? 0))
+        .catch(() => {});
+
+    void lire();
+    const minuteur = window.setInterval(lire, INTERVALLE_COMPTEURS_MS);
+    window.addEventListener(EVENEMENT_COMMANDES_CLIENT, lire);
+
+    return () => {
+      actif = false;
+      window.clearInterval(minuteur);
+      window.removeEventListener(EVENEMENT_COMMANDES_CLIENT, lire);
+    };
+  }, [role]);
+
+  return {
+    panier: role === 'client' ? { valeur: nombreArticles, libelle: TEXTES_LAYOUT.articlesPanier(nombreArticles) } : null,
+    'commandes-clients': role === 'marchand' ? { valeur: decisions, libelle: TEXTES_LAYOUT.decisionsStock(decisions) } : null,
+  };
+}
+
 function NavigationRole({ role, sectionCourante, onNaviguer }) {
   const sections = sectionsDuRole(role);
+  const compteurs = useCompteurs(role);
 
   return (
     <nav aria-label={TEXTES_LAYOUT.navigationPrincipale} className="flex flex-1 flex-col gap-1">
@@ -36,6 +79,12 @@ function NavigationRole({ role, sectionCourante, onNaviguer }) {
           >
             <Icone aria-hidden="true" className={`h-[18px] w-[18px] ${active ? 'text-agrume-300' : 'text-souk-200 group-hover:text-white'}`} />
             {section.libelle}
+            {compteurs[section.cle]?.valeur > 0 ? (
+              <span className="ml-auto inline-flex min-w-6 items-center justify-center rounded-full bg-agrume-500 px-1.5 text-xs font-bold text-encre-900">
+                <span aria-hidden="true">{compteurs[section.cle].valeur}</span>
+                <span className="sr-only">{compteurs[section.cle].libelle}</span>
+              </span>
+            ) : null}
           </NavLink>
         );
       })}

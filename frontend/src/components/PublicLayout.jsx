@@ -1,5 +1,7 @@
 import { Link, NavLink } from 'react-router-dom';
+import { ShoppingCart } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { usePanier } from '../context/PanierContext';
 import { accueilPourRole } from '../config/acces';
 import { TEXTES_LAYOUT, TEXTES_PUBLIC } from '../i18n/textes';
 import { classesBoutonPrimaire } from '../styles/ui';
@@ -10,6 +12,7 @@ const T = TEXTES_PUBLIC;
 /** En-tête des pages publiques (landing, catalogue) : liens et accès au compte. */
 export function EnTetePublic({ ancres = false }) {
   const { utilisateur } = useAuth();
+  const { estClient, nombreArticles } = usePanier();
   const lien = 'rounded-lg px-1 py-1 text-sm font-semibold text-encre-700 transition hover:text-souk-700';
 
   return (
@@ -29,6 +32,20 @@ export function EnTetePublic({ ancres = false }) {
           ) : null}
         </nav>
         <div className="flex items-center gap-2">
+          {estClient ? (
+            <Link
+              to="/client/panier"
+              className="relative rounded-lg p-2 text-encre-700 transition hover:bg-souk-50 hover:text-souk-800"
+              aria-label={`${TEXTES_LAYOUT.panier} : ${TEXTES_LAYOUT.articlesPanier(nombreArticles)}`}
+            >
+              <ShoppingCart aria-hidden="true" className="h-5 w-5" />
+              {nombreArticles > 0 ? (
+                <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 inline-flex min-w-5 items-center justify-center rounded-full bg-agrume-500 px-1 text-[11px] font-bold text-encre-900">
+                  {nombreArticles}
+                </span>
+              ) : null}
+            </Link>
+          ) : null}
           {utilisateur ? (
             <Link to={accueilPourRole(utilisateur.role)} className={classesBoutonPrimaire}>{T.monEspace}</Link>
           ) : (

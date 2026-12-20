@@ -3,12 +3,16 @@
 namespace App\Messaging;
 
 use App\Models\Stock;
+use App\Services\ServiceReservationsClient;
 use App\Support\Montant;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 /**
- * Traitement idempotent de commande.receptionnee.
+ * Traitement idempotent des événements consommés par stock-ventes :
+ *  - commande.receptionnee : entrée en stock (circuit de gros) ;
+ *  - commande.client.terminee : vente confirmée canal en_ligne, sans second
+ *    mouvement de stock (la quantité est sortie à la réservation).
  *
  * L'insertion dans evenements_traites (insertOrIgnore, atomique) et l'écriture
  * du stock partagent la même transaction : un message rejoué est détecté par
@@ -16,7 +20,9 @@ use InvalidArgumentException;
  */
 class TraitementEvenements
 {
-    private const TYPES_SUPPORTES = ['commande.receptionnee'];
+    private const TYPES_SUPPORTES = ['commande.receptionnee', 'commande.client.terminee'];
+
+    public function __construct(private readonly ServiceReservationsClient $reservations) {}
 
     /**
      * @param  array<string, mixed>  $enveloppe
@@ -52,6 +58,7 @@ class TraitementEvenements
 
             match ($type) {
                 'commande.receptionnee' => $this->receptionner($payload),
+                'commande.client.terminee' => $this->vendreEnLigne($payload),
             };
 
             return 'traite';
@@ -65,6 +72,8 @@ class TraitementEvenements
     {
         $marchandId = $payload['marchand_id'] ?? null;
         $commandeId = $payload['commande_id'] ?? null;
+        $marcheId = $payload['marche_id'] ?? null;
+        $marcheId = $marcheId !== null && (string) $marcheId !== '' ? (string) $marcheId : null;
         $lignes = $payload['lignes'] ?? null;
 
         if ($marchandId === null || (string) $marchandId === '') {
@@ -117,6 +126,7 @@ class TraitementEvenements
             if (! $stock) {
                 $stock = Stock::create([
                     'marchand_id' => (string) $marchandId,
+                    'marche_id' => $marcheId,
                     'produit_id' => (string) $produitId,
                     'produit_nom' => $produitNom,
                     'quantite_kg' => '0.000',
@@ -125,10 +135,11 @@ class TraitementEvenements
                 ]);
             }
 
-            $stock->update([
+            $stock->update(array_filter([
                 'produit_nom' => $produitNom,
                 'quantite_kg' => bcadd((string) $stock->quantite_kg, $quantiteNormalisee, 3),
-            ]);
+                'marche_id' => $marcheId ?? $stock->marche_id,
+            ], fn ($valeur) => $valeur !== null));
 
             $stock->mouvements()->create([
                 'type' => 'reception',
@@ -138,5 +149,32 @@ class TraitementEvenements
                 'motif' => 'Réception commande '.$commandeId,
             ]);
         }
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function vendreEnLigne(array $payload): void
+    {
+        $commandeId = $payload['commande_id'] ?? null;
+        $marchandId = $payload['marchand_id'] ?? null;
+        $lignes = $payload['lignes'] ?? null;
+
+        if ($commandeId === null || (string) $commandeId === '' || $marchandId === null || (string) $marchandId === '') {
+            throw new InvalidArgumentException('Événement invalide : commande_id ou marchand_id manquant.');
+        }
+
+        if (! is_array($lignes) || $lignes === []) {
+            throw new InvalidArgumentException('Événement invalide : lignes attendues.');
+        }
+
+        foreach ($lignes as $ligne) {
+            if (! is_array($ligne) || ! isset($ligne['stock_id'], $ligne['quantite_kg'], $ligne['prix_kg'])
+                || ! is_numeric($ligne['quantite_kg']) || ! is_numeric($ligne['prix_kg'])) {
+                throw new InvalidArgumentException('Événement invalide : ligne sans stock_id, quantite_kg ou prix_kg.');
+            }
+        }
+
+        $this->reservations->vendre((string) $commandeId, (string) $marchandId, $lignes);
     }
 }

@@ -20,11 +20,19 @@ export class ErreurApi extends Error {
   }
 }
 
+/** Erreurs de validation Laravel : { champ: [messages] } (422 uniquement). */
+export function erreursDeValidation(erreur) {
+  return erreur instanceof ErreurApi && erreur.statut === 422 && erreur.details && !Array.isArray(erreur.details)
+    ? erreur.details
+    : null;
+}
+
 export function messageErreur(erreur) {
   if (erreur instanceof ErreurApi) {
-    const premierDetail = erreur.details
-      ? Object.values(erreur.details).flat()[0]
-      : undefined;
+    // Seuls les détails d'un 422 sont des messages : ceux d'un 409 (stock
+    // insuffisant, autre marchand…) sont des données, lues par l'écran.
+    const validation = erreursDeValidation(erreur);
+    const premierDetail = validation ? [Object.values(validation)[0]].flat()[0] : undefined;
 
     return premierDetail ? `${erreur.message} ${premierDetail}` : erreur.message;
   }

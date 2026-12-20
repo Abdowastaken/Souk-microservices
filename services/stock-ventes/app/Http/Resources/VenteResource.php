@@ -14,6 +14,8 @@ class VenteResource extends JsonResource
             'marchand_id' => (string) $this->marchand_id,
             'total' => $this->total,
             'statut' => $this->statut,
+            'canal' => $this->canal ?? 'caisse',
+            'commande_client_id' => $this->commande_client_id,
             'created_at' => $this->created_at?->toIso8601String(),
             'confirmee_le' => $this->confirmee_le?->toIso8601String(),
             'lignes' => LigneVenteResource::collection($this->whenLoaded('lignes')),

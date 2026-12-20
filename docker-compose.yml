@@ -249,10 +249,42 @@ services:
       APP_KEY: ${APP_KEY_COMMANDES}
       DB_DATABASE: commandes_db
       SERVICE_NAME: commandes
+      FRAIS_LIVRAISON_DH: ${FRAIS_LIVRAISON_DH:-10}
     ports:
       - "${COMMANDES_PORT:-8004}:8000"
     depends_on: *laravel-dependencies
     healthcheck: *laravel-healthcheck
+    networks:
+      - souk
+
+  # -------------------------------------------------------------------------
+  # Consommateur RabbitMQ de commandes (livraison.livree, livraison.echouee)
+  # - même image, commande dédiée (repris de b70cf22). Healthcheck : le
+  # consommateur est bien le processus principal (il s'arrête, et le
+  # conteneur redémarre, si la connexion RabbitMQ est perdue).
+  # -------------------------------------------------------------------------
+  commandes-worker:
+    build:
+      context: ./services/commandes
+      dockerfile: ../../docker/php/Dockerfile
+    image: souk/commandes:local
+    container_name: souk-commandes-worker
+    restart: unless-stopped
+    command: ["php", "artisan", "rabbitmq:consommer"]
+    environment:
+      <<: *laravel-environment
+      APP_NAME: SOUK - Commandes (consommateur)
+      APP_KEY: ${APP_KEY_COMMANDES}
+      DB_DATABASE: commandes_db
+      SERVICE_NAME: commandes
+      FRAIS_LIVRAISON_DH: ${FRAIS_LIVRAISON_DH:-10}
+    depends_on: *laravel-dependencies
+    healthcheck:
+      test: ["CMD-SHELL", "tr '\\0' ' ' < /proc/1/cmdline | grep -q 'rabbitmq:consommer'"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     networks:
       - souk
 

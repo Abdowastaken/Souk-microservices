@@ -7,7 +7,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Stock d'un produit pour un marchand (stock_ventes_db.stocks).
- * produit_nom est une copie locale : aucune jointure vers catalogue_db.
+ * produit_nom et marche_id sont des copies locales : aucune jointure vers
+ * catalogue_db ni marche_db.
  */
 class Stock extends Model
 {
@@ -17,6 +18,7 @@ class Stock extends Model
 
     protected $fillable = [
         'marchand_id',
+        'marche_id',
         'produit_id',
         'produit_nom',
         'quantite_kg',
@@ -27,6 +29,7 @@ class Stock extends Model
     protected $casts = [
         'id' => 'string',
         'marchand_id' => 'string',
+        'marche_id' => 'string',
         'produit_id' => 'string',
         'quantite_kg' => 'decimal:3',
         'prix_vente_kg' => 'decimal:2',
@@ -42,6 +45,11 @@ class Stock extends Model
     public function mouvements(): HasMany
     {
         return $this->hasMany(MouvementStock::class, 'stock_id');
+    }
+
+    public function reservationsClient(): HasMany
+    {
+        return $this->hasMany(ReservationClient::class, 'stock_id');
     }
 
     public function sousSeuil(): bool

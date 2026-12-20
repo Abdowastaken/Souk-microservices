@@ -5,6 +5,7 @@ import { RouteProtegee } from './components/ProtectedRoute';
 import { Chargement } from './components/ui';
 import { ROLES_AVEC_ESPACE } from './config/acces';
 import { AuthProvider } from './context/AuthContext';
+import { PanierProvider } from './context/PanierContext';
 import { ToastProvider } from './context/ToastContext';
 import { LandingPage } from './pages/public/LandingPage';
 import { LoginPage } from './pages/LoginPage';
@@ -40,34 +41,39 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <ToastProvider>
-          <Suspense
-            fallback={
-              <div className="flex min-h-screen items-center justify-center">
-                <Chargement />
-              </div>
-            }
-          >
-            <Routes>
-              <Route path="/" element={<LandingPage />} />
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/register" element={<RegisterPage />} />
-              <Route path="/catalogue" element={<CataloguePage />} />
-              <Route path="/catalogue/:produitId" element={<ProduitPage />} />
+          {/* Panier du client (repris de b70cf22) : chargé seulement pour le rôle client. */}
+          <PanierProvider>
+            <Suspense
+              fallback={
+                <div className="flex min-h-screen items-center justify-center">
+                  <Chargement />
+                </div>
+              }
+            >
+              <Routes>
+                <Route path="/" element={<LandingPage />} />
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/register" element={<RegisterPage />} />
+                <Route path="/catalogue" element={<CataloguePage />} />
+                <Route path="/catalogue/:produitId" element={<ProduitPage />} />
 
-              <Route element={<RouteProtegee roles={ROLES_AVEC_ESPACE} />}>
-                <Route element={<AppLayout />}>
-                  {ESPACES.map(([role, Page]) => (
-                    <Route key={role} path={`/${role}`} element={<RouteProtegee roles={[role]} />}>
-                      <Route index element={<Page />} />
-                      <Route path=":section" element={<Page />} />
-                    </Route>
-                  ))}
+                <Route element={<RouteProtegee roles={ROLES_AVEC_ESPACE} />}>
+                  <Route element={<AppLayout />}>
+                    {ESPACES.map(([role, Page]) => (
+                      <Route key={role} path={`/${role}`} element={<RouteProtegee roles={[role]} />}>
+                        <Route index element={<Page />} />
+                        <Route path=":section" element={<Page />} />
+                        {/* Sous-page d'une section : /client/commandes/12, /client/achats/3… */}
+                        <Route path=":section/:id" element={<Page />} />
+                      </Route>
+                    ))}
+                  </Route>
                 </Route>
-              </Route>
 
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </Suspense>
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </Suspense>
+          </PanierProvider>
         </ToastProvider>
       </AuthProvider>
     </BrowserRouter>

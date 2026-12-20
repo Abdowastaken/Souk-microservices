@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Controllers\CommandeClientController;
 use App\Http\Controllers\CommandeController;
 use App\Http\Controllers\HealthController;
+use App\Http\Controllers\PanierClientController;
 use App\Http\Controllers\ReclamationController;
 use App\Http\Controllers\StatistiquesController;
 use App\Http\Controllers\StrikeController;
@@ -22,6 +24,12 @@ use Illuminate\Support\Facades\Route;
 |    son marché, à partir des strikes actifs ;
 |  - admin : lecture globale et arbitrage.
 |
+| Commandes client (SOUK-36, préfixe commandes/client, table commandes_client) :
+|  - client : panier sur le stock d'UN marchand, validation, suivi, annulation
+|    tant que la commande est en attente ;
+|  - marchand : commandes reçues, transitions, décision de stock ;
+|  - responsable (son marché) et admin : lecture seule.
+|
 */
 
 Route::prefix('commandes')->group(function () {
@@ -35,6 +43,45 @@ Route::prefix('commandes')->group(function () {
 
         // Lecture selon le rôle (marchand / fournisseur / responsable / admin).
         Route::get('/', [CommandeController::class, 'index'])->name('commandes.index');
+
+        // ---- Commandes client (routes statiques avant {commande}) ----------
+        Route::prefix('client')->group(function () {
+            Route::middleware('role:client')->group(function () {
+                Route::get('panier', [PanierClientController::class, 'show'])->name('client.panier.show');
+                Route::delete('panier', [PanierClientController::class, 'vider'])->name('client.panier.vider');
+                Route::post('panier/lignes', [PanierClientController::class, 'ajouter'])->name('client.panier.lignes.store');
+                Route::put('panier/lignes/{stock}', [PanierClientController::class, 'modifier'])
+                    ->whereNumber('stock')->name('client.panier.lignes.update');
+                Route::delete('panier/lignes/{stock}', [PanierClientController::class, 'retirer'])
+                    ->whereNumber('stock')->name('client.panier.lignes.destroy');
+                Route::post('panier/valider', [PanierClientController::class, 'valider'])
+                    ->middleware('throttle:10,1')->name('client.panier.valider');
+            });
+
+            Route::get('recues', [CommandeClientController::class, 'recues'])
+                ->middleware('role:marchand')->name('client.commandes.recues');
+
+            Route::get('/', [CommandeClientController::class, 'index'])
+                ->middleware('role:client,admin,responsable')->name('client.commandes.index');
+
+            Route::get('{commande}', [CommandeClientController::class, 'show'])
+                ->middleware('role:client,marchand,admin,responsable')->whereNumber('commande')->name('client.commandes.show');
+
+            // Client (en attente) ou marchand (motif obligatoire, jusqu'à prete_a_livrer).
+            Route::post('{commande}/annuler', [CommandeClientController::class, 'annuler'])
+                ->middleware('role:client,marchand')->whereNumber('commande')->name('client.commandes.annuler');
+
+            Route::middleware('role:marchand')->whereNumber('commande')->group(function () {
+                Route::post('{commande}/accepter', [CommandeClientController::class, 'accepter'])->name('client.commandes.accepter');
+                Route::post('{commande}/refuser', [CommandeClientController::class, 'refuser'])->name('client.commandes.refuser');
+                Route::post('{commande}/preparer', [CommandeClientController::class, 'preparer'])->name('client.commandes.preparer');
+                Route::post('{commande}/prete', [CommandeClientController::class, 'prete'])->name('client.commandes.prete');
+                Route::post('{commande}/retrait-effectue', [CommandeClientController::class, 'retraitEffectue'])
+                    ->name('client.commandes.retrait');
+                Route::post('{commande}/decision-stock', [CommandeClientController::class, 'decisionStock'])
+                    ->name('client.commandes.decision_stock');
+            });
+        });
 
         // Statistiques, avec le périmètre de la liste (route statique avant {commande}).
         Route::get('statistiques', [StatistiquesController::class, 'index'])

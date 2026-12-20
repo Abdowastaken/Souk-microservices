@@ -14,6 +14,8 @@ class ConflitMetier extends RuntimeException
         string $message,
         public readonly string $codeErreur,
         public readonly int $statut = 409,
+        /** @var array<int|string, mixed>|null Détail facultatif (ex. stock insuffisant par ligne). */
+        public readonly ?array $details = null,
     ) {
         parent::__construct($message);
     }

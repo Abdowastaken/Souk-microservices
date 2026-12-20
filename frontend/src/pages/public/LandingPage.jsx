@@ -1,12 +1,12 @@
 import { Link, Navigate } from 'react-router-dom';
 import { ArrowRight, Bike, ClipboardList, PackageCheck, Scale, ShoppingBasket, Store, Tags, Truck, UserRound } from 'lucide-react';
-import { catalogueApi } from '../../api/catalogueApi';
+import { stockApi } from '../../api/stockApi';
 import { accueilPourRole } from '../../config/acces';
 import { useAuth } from '../../context/AuthContext';
 import { useRequete } from '../../hooks/useRequete';
 import { LIBELLES_ROLE } from '../../i18n/libelles';
 import { TEXTES_LANDING, TEXTES_UI } from '../../i18n/textes';
-import { CarteProduitPublic } from '../../components/CarteProduitPublic';
+import { CarteStock } from '../../components/catalogue/CatalogueStocks';
 import { Cutout } from '../../components/Cutout';
 import { EnTetePublic, PiedDePage } from '../../components/PublicLayout';
 import { Alerte, Button, Chargement, EmptyState, Skeleton } from '../../components/ui';
@@ -150,10 +150,10 @@ function Espaces() {
   );
 }
 
-/** Aperçu alimenté par GET /catalogue/public/produits : aucun produit écrit en dur. */
+/** Aperçu alimenté par GET /stock/public/produits (prix de détail) : aucun produit écrit en dur. */
 function ApercuCatalogue() {
-  const requete = useRequete('landing-apercu', (signal) => catalogueApi.produitsPublics({ tri: 'prix', par_page: APERCU }, signal));
-  const produits = (requete.donnees?.produits ?? []).filter((produit) => produit.nombre_offres > 0);
+  const requete = useRequete('landing-apercu', (signal) => stockApi.produitsPublics({ tri: 'prix', par_page: APERCU }, signal));
+  const produits = requete.donnees?.produits ?? [];
 
   return (
     <section id="catalogue" className="mx-auto max-w-7xl scroll-mt-24 px-4 pt-20 sm:px-6 lg:px-8">
@@ -179,9 +179,9 @@ function ApercuCatalogue() {
           <EmptyState titre={T.apercuVide} />
         ) : (
           <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {produits.map((produit) => (
-              <li key={produit.id} className="flex">
-                <CarteProduitPublic produit={produit} />
+            {produits.map((stock) => (
+              <li key={stock.stock_id} className="flex">
+                <CarteStock stock={stock} marches={{}} lienProduit={(id) => `/catalogue/${id}`} />
               </li>
             ))}
           </ul>

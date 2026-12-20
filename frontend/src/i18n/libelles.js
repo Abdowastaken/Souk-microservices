@@ -61,6 +61,36 @@ export const LIBELLES_STATUT_COMMANDE = {
   annulee: 'Annulée',
 };
 
+/** Commandes des clients finaux (commandes_client), distinctes du circuit de gros. */
+export const LIBELLES_STATUT_COMMANDE_CLIENT = {
+  en_attente: 'En attente du marchand',
+  acceptee: 'Acceptée',
+  refusee: 'Refusée',
+  en_preparation: 'En préparation',
+  prete_a_recuperer: 'Prête à récupérer',
+  prete_a_livrer: 'Prête, en attente du livreur',
+  en_livraison: 'En livraison',
+  livree: 'Livrée',
+  retiree: 'Retirée',
+  annulee: 'Annulée',
+};
+
+export const LIBELLES_DECISION_STOCK = {
+  non_applicable: 'Sans objet',
+  en_attente: 'Décision de stock requise',
+  remis_en_stock: 'Remise en stock',
+  perte: 'Déclarée perdue',
+};
+
+/** Auteur d'une étape de l'historique d'une commande client. */
+export const LIBELLES_ACTEUR = {
+  client: 'le client',
+  marchand: 'le marchand',
+  admin: 'un administrateur',
+  responsable: 'le responsable',
+  systeme: 'le service de livraison',
+};
+
 export const LIBELLES_STATUT_PAIEMENT = {
   non_paye: 'Non payé',
   partiel: 'Partiel',
@@ -139,6 +169,8 @@ export const LIBELLES_TYPE_MOUVEMENT = {
   perte: 'Perte',
   ajustement: 'Ajustement',
   annulation_vente: 'Annulation de vente',
+  reservation_client: 'Réservation (commande client)',
+  liberation_client: 'Remise en vente (commande client)',
 };
 
 export function formaterMontant(valeur) {
