@@ -63,21 +63,3 @@ export function EnTetePublic({ ancres = false }) {
     </div>
   );
 }
-
-export function PiedDePage() {
-  return (
-    <footer className="motif-zellige-clair mt-20 bg-souk-900 text-souk-100">
-      <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-10 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-        <div>
-          <Logo clair />
-          <p className="mt-2 max-w-md text-sm text-souk-100">{T.pied}</p>
-        </div>
-        <nav aria-label={T.piedLiens} className="flex flex-wrap gap-5 text-sm font-semibold">
-          <Link to="/catalogue" className="hover:text-white hover:underline">{T.nav.catalogue}</Link>
-          <Link to="/login" className="hover:text-white hover:underline">{T.connexion}</Link>
-          <Link to="/register" className="hover:text-white hover:underline">{T.inscription}</Link>
-        </nav>
-      </div>
-    </footer>
-  );
-}

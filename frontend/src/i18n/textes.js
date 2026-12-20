@@ -72,7 +72,6 @@ export const SECTIONS_PAR_ROLE = {
     ['commandes', 'Mes commandes'],
     ['profil', 'Mon profil'],
     ['securite', 'Mot de passe'],
-    ['donnees', 'Mes données'],
   ],
   livreur: [['statut', 'Mon compte']],
 };
@@ -82,7 +81,7 @@ export const TITRES_ESPACE = {
   responsable: ['Espace responsable de marché', 'Règles, boutiques, loyers, litiges, strikes et livreurs de votre marché.'],
   marchand: ['Espace marchand', 'Commander en gros, suivre les livraisons, encaisser au détail et piloter votre stock.'],
   fournisseur: ['Espace fournisseur', 'Publiez vos offres, suivez les commandes, les réclamations et vos strikes.'],
-  client: ['Espace client', 'Vos achats chez les marchands, vos commandes, vos informations et l’usage de vos données.'],
+  client: ['Espace client', 'Vos achats chez les marchands, vos commandes et vos informations.'],
   livreur: ['Espace livreur', 'Votre disponibilité, les courses proposées et la course en cours.'],
 };
 
@@ -230,17 +229,6 @@ export const TEXTES_CLIENT = {
   confirmation: 'Confirmer le nouveau mot de passe',
   changer: 'Changer le mot de passe',
   motDePasseModifie: 'Votre mot de passe a été modifié.',
-  donnees: 'Utilisation de mes données',
-  donneesDescription:
-    'Avec votre accord, vos réponses (âge, ville, quartier, foyer, préférences) alimentent des statistiques anonymes : ni votre nom, ni votre CIN, ni vos coordonnées n’y figurent.',
-  consentementActif: 'Vous avez accepté l’analyse anonyme de vos données.',
-  consentementRetire: 'Vous n’avez pas accepté l’analyse de vos données : elles sont exclues des statistiques.',
-  depuis: (date) => `Dernière mise à jour : ${date}`,
-  retirer: 'Retirer mon consentement',
-  donner: 'Donner mon consentement',
-  consentementMisAJour: 'Votre choix est enregistré.',
-  badgeActif: 'Consentement actif',
-  badgeInactif: 'Sans consentement',
   profilAbsent: 'Votre profil client est introuvable : contactez le support.',
 };
 
@@ -356,8 +344,6 @@ export const TEXTES_PUBLIC = {
   connexion: 'Connexion',
   inscription: 'Créer un compte',
   monEspace: 'Mon espace',
-  pied: 'Souk — marché de gros de fruits et légumes, du champ à l’étal.',
-  piedLiens: 'Liens',
   catalogue: {
     titre: 'Les produits du marché',
     description: 'Fruits et légumes en vente chez les marchands, au prix de détail. Choisissez votre marché, remplissez votre panier, puis faites-vous livrer ou passez les récupérer.',
@@ -457,7 +443,7 @@ export const TEXTES_AUTH = {
     zoneAide: 'Facultatif : quartiers ou secteur desservis.',
     consentement:
       'J’accepte que mes informations (âge, ville, quartier, foyer, préférences) soient utilisées, de façon anonyme, pour des statistiques sur la plateforme.',
-    consentementAide: 'Vous pourrez retirer votre accord à tout moment depuis votre espace.',
+    consentementAide: 'Statistiques anonymes : ni votre nom, ni votre CIN, ni vos coordonnées n’y figurent.',
     confirmationDifferente: 'La confirmation du mot de passe ne correspond pas.',
     corriger: 'Corrigez les champs signalés.',
     bouton: 'Créer mon compte',

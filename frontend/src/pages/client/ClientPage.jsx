@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { KeyRound, Save, ShieldCheck, ShieldOff } from 'lucide-react';
+import { KeyRound, Save } from 'lucide-react';
 import { authApi } from '../../api/authApi';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
@@ -11,10 +11,9 @@ import {
   LIBELLES_MODE_RECEPTION,
   LIBELLES_SEXE,
   formaterDate,
-  formaterDateHeure,
 } from '../../i18n/libelles';
 import { TEXTES_CLIENT, TITRES_ESPACE } from '../../i18n/textes';
-import { Alerte, Badge, Button, Card, EnTetePage, Input, Select } from '../../components/ui';
+import { Alerte, Button, Card, EnTetePage, Input, Select } from '../../components/ui';
 import { CatalogueStocks, FicheProduitStocks } from '../../components/catalogue/CatalogueStocks';
 import { BarreClient } from './BarreClient';
 import { DetailCommandeClientPage } from './DetailCommandeClientPage';
@@ -46,7 +45,7 @@ function SectionAchat({ section, id }) {
 
 /**
  * Espace client : achats chez les marchands (catalogue, panier, commandes)
- * puis profil (PUT /auth/moi/profil), mot de passe et consentement.
+ * puis profil (PUT /auth/moi/profil) et mot de passe.
  */
 export function ClientPage() {
   const section = useSection('client');
@@ -66,7 +65,6 @@ export function ClientPage() {
       ) : null}
       {section === 'profil' ? <ProfilSection utilisateur={utilisateur} /> : null}
       {section === 'securite' ? <MotDePasseSection /> : null}
-      {section === 'donnees' && utilisateur.client ? <ConsentementSection client={utilisateur.client} /> : null}
     </div>
   );
 }
@@ -210,45 +208,6 @@ function MotDePasseSection() {
           <Button type="submit" icone={KeyRound} enCours={envoi.enCours}>{T.changer}</Button>
         </div>
       </form>
-    </Card>
-  );
-}
-
-function ConsentementSection({ client }) {
-  const { rafraichirProfil } = useAuth();
-  const { afficher } = useToast();
-  const envoi = useFormulaireApi(authApi.modifierConsentement);
-  const actif = client.consentement_donnees;
-
-  async function basculer() {
-    if (await envoi.executer(!actif)) {
-      await rafraichirProfil();
-      afficher(T.consentementMisAJour);
-    }
-  }
-
-  return (
-    <Card titre={T.donnees} description={T.donneesDescription} className="max-w-2xl">
-      <div className="space-y-4">
-        {envoi.erreur ? <Alerte>{envoi.erreur}</Alerte> : null}
-        <div className={`flex items-start gap-3 rounded-xl p-4 ${actif ? 'bg-souk-50' : 'bg-encre-50'}`}>
-          {actif ? (
-            <ShieldCheck aria-hidden="true" className="mt-0.5 h-5 w-5 text-souk-700" />
-          ) : (
-            <ShieldOff aria-hidden="true" className="mt-0.5 h-5 w-5 text-encre-600" />
-          )}
-          <div>
-            <Badge ton={actif ? 'succes' : 'neutre'}>{actif ? T.badgeActif : T.badgeInactif}</Badge>
-            <p className="mt-2 text-sm text-encre-800">{actif ? T.consentementActif : T.consentementRetire}</p>
-            <p className="mt-1 text-xs text-encre-500">{T.depuis(formaterDateHeure(client.date_consentement))}</p>
-          </div>
-        </div>
-        <div className="flex justify-end">
-          <Button variante={actif ? 'danger' : 'primaire'} icone={actif ? ShieldOff : ShieldCheck} enCours={envoi.enCours} onClick={() => void basculer()}>
-            {actif ? T.retirer : T.donner}
-          </Button>
-        </div>
-      </div>
     </Card>
   );
 }

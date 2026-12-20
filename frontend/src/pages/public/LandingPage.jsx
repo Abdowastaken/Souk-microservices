@@ -8,7 +8,7 @@ import { LIBELLES_ROLE } from '../../i18n/libelles';
 import { TEXTES_LANDING, TEXTES_UI } from '../../i18n/textes';
 import { CarteStock } from '../../components/catalogue/CatalogueStocks';
 import { Cutout } from '../../components/Cutout';
-import { EnTetePublic, PiedDePage } from '../../components/PublicLayout';
+import { EnTetePublic } from '../../components/PublicLayout';
 import { Alerte, Button, Chargement, EmptyState, Skeleton } from '../../components/ui';
 import { classesBoutonAccent, classesBoutonPrimaire, classesBoutonSecondaire } from '../../styles/ui';
 
@@ -35,7 +35,7 @@ export function LandingPage() {
   return (
     <div className="min-h-screen overflow-x-hidden">
       <EnTetePublic ancres />
-      <main id="contenu">
+      <main id="contenu" className="pb-20">
         <Heros />
         <Fonctionnement />
         <Espaces />
@@ -51,7 +51,6 @@ export function LandingPage() {
           </div>
         </section>
       </main>
-      <PiedDePage />
     </div>
   );
 }

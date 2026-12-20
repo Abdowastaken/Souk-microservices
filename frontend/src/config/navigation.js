@@ -43,7 +43,6 @@ const ICONES = {
   stocks: Package,
   profil: UserRound,
   securite: KeyRound,
-  donnees: ShieldCheck,
   statut: Bike,
 };
 
