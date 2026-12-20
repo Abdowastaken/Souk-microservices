@@ -9,10 +9,13 @@ const Contexte = createContext(null);
 const PANIER_VIDE = {
   marchand_id: null,
   marche_id: null,
+  marchands: [],
+  nombre_marchands: 0,
   lignes: [],
   nombre_articles: 0,
   problemes: 0,
   sous_total: null,
+  frais_livraison_par_commande: null,
   frais_livraison: null,
 };
 
@@ -20,7 +23,7 @@ const PANIER_VIDE = {
  * État du panier du client connecté (repris de b70cf22, adapté au stock des
  * marchands). Chargé uniquement pour le rôle « client » ; chaque action
  * renvoie le panier recalculé par le backend (prix relus, problèmes de stock).
- * Les erreurs des mutations sont relancées à l'appelant (409 autre marchand,
+ * Les erreurs des mutations sont relancées à l'appelant (409 autre marché,
  * stock insuffisant…), qui les affiche au bon endroit.
  */
 export function PanierProvider({ children }) {

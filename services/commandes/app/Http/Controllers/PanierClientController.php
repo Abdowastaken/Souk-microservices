@@ -64,8 +64,13 @@ class PanierClientController extends Controller
 
     public function valider(ValiderPanierRequest $request): JsonResponse
     {
-        $commande = $this->commandes->valider(UtilisateurConnecte::id($request), $request->validated());
+        $commandes = $this->commandes->valider(UtilisateurConnecte::id($request), $request->validated());
 
-        return response()->json(['commande' => new CommandeClientResource($commande)], 201);
+        // « commande » : la première, gardée pour les clients qui n'attendent
+        // qu'une commande ; « commandes » : une par marchand du panier.
+        return response()->json([
+            'commande' => new CommandeClientResource($commandes[0]),
+            'commandes' => CommandeClientResource::collection($commandes),
+        ], 201);
     }
 }

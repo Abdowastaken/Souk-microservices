@@ -34,6 +34,26 @@ export function additionner(a, b) {
   return (Math.round(Number(a) * 100) + Math.round(Number(b) * 100)) / 100;
 }
 
+/**
+ * Regroupe les lignes du panier par marchand, dans l'ordre du panier :
+ * [{ marchand_id, lignes }]. Le marchand vient de chaque ligne (API).
+ */
+export function grouperParMarchand(lignes) {
+  const groupes = new Map();
+
+  for (const ligne of lignes) {
+    const cle = ligne.marchand_id ?? '';
+
+    if (!groupes.has(cle)) {
+      groupes.set(cle, { marchand_id: ligne.marchand_id ?? null, lignes: [] });
+    }
+
+    groupes.get(cle).lignes.push(ligne);
+  }
+
+  return [...groupes.values()];
+}
+
 /** Arrondit une saisie au pas de 0,5 kg, sans descendre sous le pas. */
 export function arrondirAuPas(valeur) {
   const nombre = Number(String(valeur).replace(',', '.'));

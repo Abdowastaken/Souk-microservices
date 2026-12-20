@@ -13,7 +13,7 @@ import { useRequete } from '../../hooks/useRequete';
 import { LIBELLES_MODE_RECEPTION, dateDuJour, formaterCoordonnee, formaterKg, formaterMontant } from '../../i18n/libelles';
 import { TEXTES_ACHAT } from '../../i18n/textes';
 import { classesBoutonSecondaire } from '../../styles/ui';
-import { additionner } from './commun';
+import { additionner, grouperParMarchand } from './commun';
 
 const T = TEXTES_ACHAT.validation;
 const MODES = ['retrait', 'livraison'];
@@ -71,7 +71,8 @@ function StockInsuffisant({ conflit }) {
 /**
  * Validation du panier (reprise de b70cf22) : retrait ou livraison,
  * coordonnées préremplies depuis le profil, puis vérification et envoi.
- * POST /commandes/client/panier/valider réserve le stock du marchand.
+ * POST /commandes/client/panier/valider réserve le stock et crée une
+ * commande par marchand du panier (même marché), tout ou rien.
  */
 export function ValidationCommandePage() {
   const { utilisateur } = useAuth();
@@ -115,9 +116,18 @@ export function ValidationCommandePage() {
   const marche = (marches.donnees ?? []).find((m) => String(m.id) === String(panier.marche_id));
   const centreMarche = marche?.latitude != null && marche?.longitude != null ? { latitude: marche.latitude, longitude: marche.longitude } : null;
   const erreurDestination = e.destination_latitude ?? e.destination_longitude;
+  const groupes = grouperParMarchand(panier.lignes);
+  const plusieurs = groupes.length > 1;
+  const texteFrais = plusieurs && panier.frais_livraison_par_commande
+    ? T.fraisMultiples(
+        `${formaterMontant(panier.frais_livraison)} DH`,
+        `${formaterMontant(panier.frais_livraison_par_commande)} DH`,
+        groupes.length,
+      )
+    : T.frais(`${formaterMontant(panier.frais_livraison)} DH`);
 
   async function confirmer() {
-    const commande = await envoi.executer({
+    const commandes = await envoi.executer({
       mode_reception: valeurs.mode_reception,
       telephone_contact: valeurs.telephone_contact.trim(),
       adresse_livraison: livraison ? valeurs.adresse_livraison.trim() : null,
@@ -128,10 +138,16 @@ export function ValidationCommandePage() {
       date_souhaitee: valeurs.date_souhaitee || null,
     });
 
-    if (commande) {
+    if (commandes?.length) {
       // Naviguer d'abord : relu vide, le panier renverrait sinon vers /client/panier.
-      afficher(T.confirmee(commande.id));
-      navigate(`/client/commandes/${commande.id}`, { replace: true });
+      // Une commande : son détail ; plusieurs (un par marchand) : l'historique.
+      if (commandes.length === 1) {
+        afficher(T.confirmee(commandes[0].id));
+        navigate(`/client/commandes/${commandes[0].id}`, { replace: true });
+      } else {
+        afficher(T.confirmees(commandes.map((c) => c.id)));
+        navigate('/client/commandes', { replace: true });
+      }
       void apresValidation();
       return;
     }
@@ -196,7 +212,7 @@ export function ValidationCommandePage() {
                       <span className="block font-semibold text-encre-900">{titre}</span>
                       <span className="mt-1 block text-sm text-encre-600">{texte}</span>
                       {mode === 'livraison' ? (
-                        <span className="mt-1 block text-xs font-semibold text-agrume-700">{T.frais(`${formaterMontant(panier.frais_livraison)} DH`)}</span>
+                        <span className="mt-1 block text-xs font-semibold text-agrume-700">{texteFrais}</span>
                       ) : null}
                     </span>
                   </label>
@@ -282,18 +298,34 @@ export function ValidationCommandePage() {
         </Card>
       ) : (
         <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
-          <Card titre={T.recap} description={TEXTES_ACHAT.chezMarchand(panier.marchand_id)}>
-            <ul className="divide-y divide-encre-100 text-sm">
-              {panier.lignes.map((ligne) => (
-                <li key={ligne.stock_id} className="flex items-center justify-between gap-3 py-2.5">
-                  <span>
-                    <span className="font-semibold text-encre-900">{ligne.produit_nom}</span>{' '}
-                    <span className="text-encre-500">× {formaterKg(ligne.quantite_kg, 1)} kg</span>
-                  </span>
-                  <span className="font-semibold tabular-nums">{formaterMontant(ligne.sous_total)} DH</span>
-                </li>
+          <Card
+            titre={T.recap}
+            description={plusieurs ? TEXTES_ACHAT.panier.plusieursMarchands(groupes.length) : TEXTES_ACHAT.chezMarchand(groupes[0].marchand_id)}
+          >
+            {plusieurs ? <Alerte ton="info">{T.commandesSeparees(groupes.length)}</Alerte> : null}
+            <div className="space-y-4">
+              {groupes.map((groupe) => (
+                <div key={groupe.marchand_id ?? 'inconnu'}>
+                  {plusieurs ? (
+                    <h3 className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-encre-500">
+                      <Store aria-hidden="true" className="h-3.5 w-3.5" />
+                      {TEXTES_ACHAT.chezMarchand(groupe.marchand_id)}
+                    </h3>
+                  ) : null}
+                  <ul className="divide-y divide-encre-100 text-sm">
+                    {groupe.lignes.map((ligne) => (
+                      <li key={ligne.stock_id} className="flex items-center justify-between gap-3 py-2.5">
+                        <span>
+                          <span className="font-semibold text-encre-900">{ligne.produit_nom}</span>{' '}
+                          <span className="text-encre-500">× {formaterKg(ligne.quantite_kg, 1)} kg</span>
+                        </span>
+                        <span className="font-semibold tabular-nums">{formaterMontant(ligne.sous_total)} DH</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               ))}
-            </ul>
+            </div>
             <dl className="mt-4 grid gap-3 border-t border-encre-100 pt-4 text-sm sm:grid-cols-2">
               <div>
                 <dt className="text-xs uppercase tracking-wide text-encre-500">{T.reception}</dt>
@@ -334,7 +366,10 @@ export function ValidationCommandePage() {
               </div>
               {livraison ? (
                 <div className="flex justify-between">
-                  <dt className="text-encre-600">{TEXTES_ACHAT.panier.fraisLivraison}</dt>
+                  <dt className="text-encre-600">
+                    {TEXTES_ACHAT.panier.fraisLivraison}
+                    {plusieurs ? <span className="block text-xs text-encre-500">{T.fraisDetail(`${formaterMontant(panier.frais_livraison_par_commande)} DH`, groupes.length)}</span> : null}
+                  </dt>
                   <dd className="tabular-nums">{formaterMontant(panier.frais_livraison)} DH</dd>
                 </div>
               ) : null}

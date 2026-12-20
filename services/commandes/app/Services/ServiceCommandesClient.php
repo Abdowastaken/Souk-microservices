@@ -12,8 +12,9 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Commande d'un client chez un marchand (SOUK-36) : validation du panier,
- * machine à états, sort du stock réservé.
+ * Commande d'un client chez un marchand (SOUK-36) : validation du panier
+ * (une commande par marchand d'un même marché), machine à états, sort du
+ * stock réservé.
  *
  * Toute transition passe par transitionner() : verrou de ligne, contrôle de
  * la table TRANSITIONS (statut de départ ET rôle), historique, effets de bord
@@ -80,11 +81,19 @@ class ServiceCommandesClient
     ];
 
     /**
-     * Valide le panier du client en UNE commande chez son marchand.
+     * Valide le panier du client : UNE commande par marchand, tous du même
+     * marché (règle du panier). Chaque commande garde son marchand, sa
+     * réservation de stock, ses frais de livraison et sa course : la machine
+     * à états, la décision de stock et le contrat de livraison ne changent pas.
+     *
+     * Tout ou rien : les commandes sont créées dans une seule transaction ; si
+     * une réservation ou une écriture échoue, les réservations déjà faites
+     * sont libérées et le panier reste intact.
      *
      * @param  array{mode_reception: string, telephone_contact: string, adresse_livraison?: string|null, ville?: string|null, note?: string|null, date_souhaitee?: string|null}  $donnees
+     * @return array<int, CommandeClient>
      */
-    public function valider(string $clientId, array $donnees): CommandeClient
+    public function valider(string $clientId, array $donnees): array
     {
         ['panier' => $panier, 'lignes' => $lignesPanier, 'stocks' => $stocks] = $this->panier->pourValidation($clientId);
 
@@ -92,20 +101,21 @@ class ServiceCommandesClient
             throw new ConflitMetier('Votre panier est vide.', 'panier_vide', 422);
         }
 
-        $marchandId = (string) $panier->marchand_id;
-        $lignes = [];
-        $sousTotal = '0.00';
-        $marcheId = null;
+        /** @var array<string, array{marche_id: string|null, sous_total: string, lignes: array<int, array<string, string>>}> $groupes */
+        $groupes = [];
+        $marchePanier = null;
         $manquants = [];
 
         foreach ($lignesPanier as $ligne) {
             $stockId = (string) $ligne->stock_id;
             $stock = $stocks[$stockId] ?? null;
             $quantite = Montant::quantite((string) $ligne->quantite_kg);
+            $cle = $stock !== null ? ServicePanier::cleMarche($stock) : null;
+            $marchePanier ??= $cle;
 
-            if ($stock === null || (string) $stock['marchand_id'] !== $marchandId) {
+            if ($stock === null || $cle !== $marchePanier) {
                 throw new ConflitMetier(
-                    'Un produit de votre panier n’est plus disponible chez ce marchand.',
+                    'Un produit de votre panier n’est plus disponible dans ce marché.',
                     'stock_introuvable',
                     422,
                 );
@@ -120,11 +130,12 @@ class ServiceCommandesClient
                 ];
             }
 
+            $marchandId = (string) $stock['marchand_id'];
             $prix = Montant::arrondir((string) $stock['prix_vente_kg']);
-            $sousTotal = bcadd($sousTotal, Montant::arrondir(bcmul($quantite, $prix, 3)), 2);
-            $marcheId ??= $stock['marche_id'] ?? null;
-
-            $lignes[] = [
+            $groupes[$marchandId] ??= ['marche_id' => null, 'sous_total' => '0.00', 'lignes' => []];
+            $groupes[$marchandId]['sous_total'] = bcadd($groupes[$marchandId]['sous_total'], Montant::arrondir(bcmul($quantite, $prix, 3)), 2);
+            $groupes[$marchandId]['marche_id'] ??= isset($stock['marche_id']) ? (string) $stock['marche_id'] : null;
+            $groupes[$marchandId]['lignes'][] = [
                 'stock_id' => $stockId,
                 'produit_id' => (string) $stock['produit_id'],
                 'produit_nom' => (string) $stock['produit_nom'],
@@ -146,65 +157,70 @@ class ServiceCommandesClient
         $frais = $livraison ? Montant::arrondir((string) config('souk.frais_livraison_dh')) : '0.00';
         $identite = $this->authUsers->client($clientId);
 
-        $reserve = false;
-        $commandeId = null;
+        /** @var array<int, string> $reservees commandes dont le stock est réservé */
+        $reservees = [];
 
         try {
-            $commande = DB::transaction(function () use (
-                $clientId, $donnees, $livraison, $frais, $sousTotal, $marchandId, $marcheId, $identite, $lignes, $panier, &$reserve, &$commandeId,
+            $commandes = DB::transaction(function () use (
+                $clientId, $donnees, $livraison, $frais, $identite, $groupes, $panier, &$reservees,
             ) {
-                $commande = CommandeClient::create([
-                    'client_id' => $clientId,
-                    'client_nom' => $identite['nom'] ?? null,
-                    'client_prenom' => $identite['prenom'] ?? null,
-                    'marchand_id' => $marchandId,
-                    'marche_id' => $marcheId !== null ? (string) $marcheId : null,
-                    'mode_reception' => $donnees['mode_reception'],
-                    'telephone_contact' => trim($donnees['telephone_contact']),
-                    'adresse_livraison' => $livraison ? trim((string) $donnees['adresse_livraison']) : null,
-                    'ville' => $livraison ? trim((string) $donnees['ville']) : ($donnees['ville'] ?? null),
-                    'destination_latitude' => $livraison ? round((float) $donnees['destination_latitude'], 6) : null,
-                    'destination_longitude' => $livraison ? round((float) $donnees['destination_longitude'], 6) : null,
-                    'note' => $donnees['note'] ?? null,
-                    'date_souhaitee' => $donnees['date_souhaitee'] ?? null,
-                    'statut' => 'en_attente',
-                    'statut_paiement' => 'non_paye',
-                    'frais_livraison' => $frais,
-                    'montant_total' => bcadd($sousTotal, $frais, 2),
-                    'decision_stock' => 'non_applicable',
-                ]);
-                $commandeId = (string) $commande->id;
+                $commandes = [];
 
-                // Réservation synchrone : 409 stock_insuffisant annule tout.
-                $this->stock->reserver($commandeId, $marchandId, array_map(
-                    fn (array $ligne) => ['stock_id' => $ligne['stock_id'], 'quantite_kg' => $ligne['quantite_kg']],
-                    $lignes,
-                ));
-                $reserve = true;
+                foreach ($groupes as $marchandId => $groupe) {
+                    $commande = CommandeClient::create([
+                        'client_id' => $clientId,
+                        'client_nom' => $identite['nom'] ?? null,
+                        'client_prenom' => $identite['prenom'] ?? null,
+                        'marchand_id' => (string) $marchandId,
+                        'marche_id' => $groupe['marche_id'],
+                        'mode_reception' => $donnees['mode_reception'],
+                        'telephone_contact' => trim($donnees['telephone_contact']),
+                        'adresse_livraison' => $livraison ? trim((string) $donnees['adresse_livraison']) : null,
+                        'ville' => $livraison ? trim((string) $donnees['ville']) : ($donnees['ville'] ?? null),
+                        'destination_latitude' => $livraison ? round((float) $donnees['destination_latitude'], 6) : null,
+                        'destination_longitude' => $livraison ? round((float) $donnees['destination_longitude'], 6) : null,
+                        'note' => $donnees['note'] ?? null,
+                        'date_souhaitee' => $donnees['date_souhaitee'] ?? null,
+                        'statut' => 'en_attente',
+                        'statut_paiement' => 'non_paye',
+                        'frais_livraison' => $frais,
+                        'montant_total' => bcadd($groupe['sous_total'], $frais, 2),
+                        'decision_stock' => 'non_applicable',
+                    ]);
+                    $commandeId = (string) $commande->id;
 
-                foreach ($lignes as $ligne) {
-                    $commande->lignes()->create($ligne);
+                    // Réservation synchrone : 409 stock_insuffisant annule tout.
+                    $this->stock->reserver($commandeId, (string) $marchandId, array_map(
+                        fn (array $ligne) => ['stock_id' => $ligne['stock_id'], 'quantite_kg' => $ligne['quantite_kg']],
+                        $groupe['lignes'],
+                    ));
+                    $reservees[] = $commandeId;
+
+                    foreach ($groupe['lignes'] as $ligne) {
+                        $commande->lignes()->create($ligne);
+                    }
+
+                    $this->historiser($commande, 'en_attente', $clientId, 'client', null);
+                    $commandes[] = $commande;
                 }
-
-                $this->historiser($commande, 'en_attente', $clientId, 'client', null);
 
                 // Le panier est vidé dans la même transaction que la création.
                 $panier->lignes()->delete();
                 $panier->update(['marchand_id' => null]);
 
-                return $commande;
+                return $commandes;
             });
         } catch (Throwable $exception) {
-            if ($reserve && $commandeId !== null) {
+            foreach ($reservees as $commandeId) {
                 $this->libererSansEchouer($commandeId);
             }
 
             throw $exception;
         }
 
-        Metriques::incrementer('orders_created_total');
+        Metriques::incrementer('orders_created_total', [], (float) count($commandes));
 
-        return $this->charger($commande);
+        return array_map(fn (CommandeClient $commande) => $this->charger($commande), $commandes);
     }
 
     public function accepter(CommandeClient $commande, string $acteurId): CommandeClient

@@ -10,13 +10,19 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Panier d'un client, sur le stock d'UN marchand (SOUK-36).
+ * Panier d'un client, sur le stock des marchands d'UN marché (SOUK-36).
  *
  * Repris de b70cf22 (verrouillage de la ligne, transaction unique, prix relus
  * à l'affichage) et adapté :
  *  - une ligne = un stock de marchand (stock-ventes), pas une offre de gros ;
- *  - un panier ne contient qu'un marchand : ajouter le stock d'un autre
- *    marchand renvoie 409 panier_autre_marchand ;
+ *  - un panier peut mélanger plusieurs marchands du MÊME marché ; ajouter le
+ *    stock d'un autre marché renvoie 409 panier_autre_marche. Le marché du
+ *    panier se déduit des stocks de ses lignes (relus dans stock-ventes) :
+ *    rien n'est stocké. Un stock sans marché renseigné ne se mélange qu'avec
+ *    les stocks de son propre marchand (ancienne règle) ;
+ *  - à la validation, le panier devient une commande par marchand
+ *    (ServiceCommandesClient::valider) ; paniers.marchand_id n'est plus
+ *    utilisé et reste NULL ;
  *  - les prix ne sont jamais stockés : ils sont relus dans stock-ventes à
  *    chaque lecture et figés dans la commande seulement à la validation.
  */
@@ -45,15 +51,26 @@ class ServicePanier
             $panier = Panier::query()->firstOrCreate(['client_id' => $clientId]);
             $panier = Panier::query()->lockForUpdate()->findOrFail($panier->id);
 
-            $stock = $this->stockOuErreur($stockId);
-            $nombreLignes = $panier->lignes()->count();
+            // Un seul appel : le stock ajouté et ceux déjà dans le panier.
+            $idsPanier = $panier->lignes()->pluck('stock_id')->map(fn ($id) => (string) $id)->all();
+            $stocks = $this->stock->stocksLot(array_values(array_unique([...$idsPanier, $stockId])));
+            $stock = $stocks[$stockId] ?? null;
 
-            if ($nombreLignes > 0 && $panier->marchand_id !== null && $panier->marchand_id !== (string) $stock['marchand_id']) {
+            if ($stock === null) {
+                throw new ConflitMetier('Produit introuvable chez ce marchand.', 'stock_introuvable', 422);
+            }
+
+            $marchePanier = self::marcheDuPanier($idsPanier, $stocks);
+
+            if ($marchePanier !== null && $marchePanier !== self::cleMarche($stock)) {
                 throw new ConflitMetier(
-                    'Votre panier contient déjà les produits d’un autre marchand. Videz-le ou validez-le avant d’ajouter ce produit.',
-                    'panier_autre_marchand',
+                    'Votre panier contient déjà les produits d’un autre marché. Videz-le ou validez-le avant d’ajouter ce produit.',
+                    'panier_autre_marche',
                     409,
-                    ['marchand_panier_id' => $panier->marchand_id, 'marchand_produit_id' => (string) $stock['marchand_id']],
+                    [
+                        'marche_panier_id' => self::marcheAffiche($marchePanier),
+                        'marche_produit_id' => self::marcheAffiche(self::cleMarche($stock)),
+                    ],
                 );
             }
 
@@ -71,8 +88,6 @@ class ServicePanier
             } else {
                 $panier->lignes()->create(['stock_id' => $stockId, 'quantite_kg' => $nouvelle]);
             }
-
-            $panier->update(['marchand_id' => (string) $stock['marchand_id']]);
 
             return $this->enrichir($panier->fresh());
         });
@@ -158,6 +173,44 @@ class ServicePanier
     }
 
     /**
+     * Clé de regroupement d'un stock : son marché, ou à défaut son marchand
+     * (stock ancien sans marché renseigné, voir stocks:rattacher-marches).
+     *
+     * @param  array<string, mixed>  $stock
+     */
+    public static function cleMarche(array $stock): string
+    {
+        $marcheId = $stock['marche_id'] ?? null;
+
+        return $marcheId !== null && (string) $marcheId !== ''
+            ? 'marche:'.$marcheId
+            : 'marchand:'.$stock['marchand_id'];
+    }
+
+    /**
+     * Marché du panier, déduit de la première ligne dont le stock existe
+     * encore (les lignes retirées de la vente ne fixent rien).
+     *
+     * @param  array<int, string>  $idsPanier
+     * @param  array<string, array<string, mixed>>  $stocks
+     */
+    private static function marcheDuPanier(array $idsPanier, array $stocks): ?string
+    {
+        foreach ($idsPanier as $id) {
+            if (isset($stocks[$id])) {
+                return self::cleMarche($stocks[$id]);
+            }
+        }
+
+        return null;
+    }
+
+    private static function marcheAffiche(string $cle): ?string
+    {
+        return str_starts_with($cle, 'marche:') ? substr($cle, 7) : null;
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function stockOuErreur(string $stockId): array
@@ -209,19 +262,26 @@ class ServicePanier
             return [
                 'marchand_id' => null,
                 'marche_id' => null,
+                'marchands' => [],
+                'nombre_marchands' => 0,
                 'lignes' => [],
                 'nombre_articles' => 0,
                 'problemes' => 0,
                 'sous_total' => '0.00',
-                'frais_livraison' => $fraisLivraison,
+                'frais_livraison_par_commande' => $fraisLivraison,
+                'frais_livraison' => '0.00',
             ];
         }
 
-        $stocks = $this->stock->stocksLot($lignesPanier->pluck('stock_id')->map(fn ($id) => (string) $id)->all());
+        $ids = $lignesPanier->pluck('stock_id')->map(fn ($id) => (string) $id)->all();
+        $stocks = $this->stock->stocksLot($ids);
+        $marchePanier = self::marcheDuPanier($ids, $stocks);
         $lignes = [];
         $sousTotal = '0.00';
         $problemes = 0;
         $marcheId = null;
+        /** @var array<string, array{marchand_id: string, nombre_articles: int, sous_total: string}> $marchands */
+        $marchands = [];
 
         foreach ($lignesPanier as $ligne) {
             $stockId = (string) $ligne->stock_id;
@@ -231,8 +291,8 @@ class ServicePanier
 
             if ($stock === null || bccomp(Montant::quantite((string) $stock['quantite_kg']), '0', 3) <= 0) {
                 $probleme = 'Ce produit n’est plus disponible.';
-            } elseif ((string) $stock['marchand_id'] !== (string) $panier->marchand_id) {
-                $probleme = 'Ce produit n’appartient plus au marchand du panier.';
+            } elseif (self::cleMarche($stock) !== $marchePanier) {
+                $probleme = 'Ce produit n’est plus vendu dans le marché du panier.';
             } elseif (bccomp($quantite, Montant::quantite((string) $stock['quantite_kg']), 3) > 0) {
                 $probleme = 'Stock insuffisant (disponible : '.$stock['quantite_kg'].' kg).';
             }
@@ -247,9 +307,20 @@ class ServicePanier
             }
 
             $marcheId ??= $stock['marche_id'] ?? null;
+            $marchandId = $stock !== null ? (string) $stock['marchand_id'] : null;
+
+            if ($marchandId !== null) {
+                $marchands[$marchandId] ??= ['marchand_id' => $marchandId, 'nombre_articles' => 0, 'sous_total' => '0.00'];
+                $marchands[$marchandId]['nombre_articles']++;
+
+                if ($probleme === null) {
+                    $marchands[$marchandId]['sous_total'] = bcadd($marchands[$marchandId]['sous_total'], $ligneTotal, 2);
+                }
+            }
 
             $lignes[] = [
                 'stock_id' => $stockId,
+                'marchand_id' => $marchandId,
                 'produit_id' => $stock !== null ? (string) $stock['produit_id'] : null,
                 'produit_nom' => $stock['produit_nom'] ?? null,
                 'quantite_kg' => $quantite,
@@ -261,14 +332,26 @@ class ServicePanier
             ];
         }
 
+        // Une commande, donc une course, par marchand : les frais de
+        // livraison du panier sont ceux d'une commande multipliés par le
+        // nombre de marchands.
+        $nombreMarchands = count($marchands);
+
         return [
-            'marchand_id' => $panier->marchand_id,
+            // marchand_id : le marchand unique du panier, null s'il y en a plusieurs.
+            'marchand_id' => $nombreMarchands === 1 ? (string) array_key_first($marchands) : null,
             'marche_id' => $marcheId !== null ? (string) $marcheId : null,
+            'marchands' => array_values(array_map(fn (array $m) => [
+                ...$m,
+                'frais_livraison' => $fraisLivraison,
+            ], $marchands)),
+            'nombre_marchands' => $nombreMarchands,
             'lignes' => $lignes,
             'nombre_articles' => count($lignes),
             'problemes' => $problemes,
             'sous_total' => $sousTotal,
-            'frais_livraison' => $fraisLivraison,
+            'frais_livraison_par_commande' => $fraisLivraison,
+            'frais_livraison' => Montant::arrondir(bcmul($fraisLivraison, (string) max(1, $nombreMarchands), 2)),
         ];
     }
 }

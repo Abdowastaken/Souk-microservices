@@ -74,7 +74,8 @@ export function SaisieQuantite({ valeur, onChange, max, disabled, libelle = T.qu
 /**
  * « Ajouter au panier » pour un stock de marchand (GET /stock/public/produits).
  * Visiteur : invitation à se connecter. Autre rôle : rien à acheter.
- * 409 panier_autre_marchand : modale pour garder le panier ou le remplacer.
+ * 409 panier_autre_marche (produit d'un autre marché) : modale pour garder
+ * le panier ou le remplacer. Plusieurs marchands d'un même marché : accepté.
  */
 export function BoutonAjouterPanier({ stock }) {
   const { utilisateur } = useAuth();
@@ -114,7 +115,7 @@ export function BoutonAjouterPanier({ stock }) {
       afficher(T.ajouteToast(stock.produit_nom));
       window.setTimeout(() => setAjoute(false), 2000);
     } catch (e) {
-      if (e instanceof ErreurApi && e.code === 'panier_autre_marchand') {
+      if (e instanceof ErreurApi && e.code === 'panier_autre_marche') {
         setConflit(true);
       } else {
         setErreur(messageErreur(e));
@@ -159,13 +160,13 @@ export function BoutonAjouterPanier({ stock }) {
 
       <Modal
         ouvert={conflit}
-        titre={T.autreMarchand.titre}
-        description={T.autreMarchand.texte}
+        titre={T.autreMarche.titre}
+        description={T.autreMarche.texte}
         onFermer={() => setConflit(false)}
         pied={
           <>
-            <Button variante="secondaire" onClick={() => setConflit(false)}>{T.autreMarchand.garder}</Button>
-            <Button variante="accent" onClick={() => void remplacer()}>{T.autreMarchand.remplacer}</Button>
+            <Button variante="secondaire" onClick={() => setConflit(false)}>{T.autreMarche.garder}</Button>
+            <Button variante="accent" onClick={() => void remplacer()}>{T.autreMarche.remplacer}</Button>
           </>
         }
       />

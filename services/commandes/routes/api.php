@@ -25,7 +25,8 @@ use Illuminate\Support\Facades\Route;
 |  - admin : lecture globale et arbitrage.
 |
 | Commandes client (SOUK-36, préfixe commandes/client, table commandes_client) :
-|  - client : panier sur le stock d'UN marchand, validation, suivi, annulation
+|  - client : panier sur le stock des marchands d'UN marché, validation
+|    (une commande par marchand), suivi, annulation
 |    tant que la commande est en attente ;
 |  - marchand : commandes reçues, transitions, décision de stock ;
 |  - responsable (son marché) et admin : lecture seule.
