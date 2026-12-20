@@ -14,6 +14,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
@@ -106,6 +107,15 @@ return Application::configure(basePath: dirname(__DIR__))
                 'erreur' => $e->getMessage(),
                 'code' => 'service_indisponible',
             ], 503);
+        });
+
+        // Limitation de débit (catalogue public) : déclaré avant HttpExceptionInterface,
+        // dont ThrottleRequestsException hérite. Retry-After est conservé.
+        $exceptions->render(function (ThrottleRequestsException $e) {
+            return response()->json([
+                'erreur' => 'Trop de requêtes : réessayez dans quelques instants.',
+                'code' => 'trop_de_requetes',
+            ], 429, $e->getHeaders());
         });
 
         $exceptions->render(function (HttpExceptionInterface $e) {

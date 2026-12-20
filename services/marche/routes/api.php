@@ -6,6 +6,7 @@ use App\Http\Controllers\HealthController;
 use App\Http\Controllers\LoyerController;
 use App\Http\Controllers\MarcheController;
 use App\Http\Controllers\ReglesController;
+use App\Http\Controllers\StatistiquesController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -40,6 +41,7 @@ Route::prefix('marche')->group(function () {
     Route::middleware(['jwt', 'role:admin,responsable'])->group(function () {
         Route::get('marches', [MarcheController::class, 'index'])->name('marches.index');
         Route::get('marches/{marche}', [MarcheController::class, 'show'])->name('marches.show');
+        Route::get('marches/{marche}/statistiques', [StatistiquesController::class, 'index'])->name('marches.statistiques');
 
         Route::put('marches/{marche}/regles', [ReglesController::class, 'modifier'])->name('marche.regles.modifier');
 

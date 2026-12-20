@@ -9,5 +9,6 @@
     <include file="changelogs/utilisateurs_db/002-fournisseurs.sql" relativeToChangelogFile="true"/>
     <include file="changelogs/utilisateurs_db/003-reinitialisations-mot-de-passe.sql" relativeToChangelogFile="true"/>
     <include file="changelogs/utilisateurs_db/004-roles-client-livreur.sql" relativeToChangelogFile="true"/>
+    <include file="changelogs/utilisateurs_db/005-index-statistiques.sql" relativeToChangelogFile="true"/>
 
 </databaseChangeLog>

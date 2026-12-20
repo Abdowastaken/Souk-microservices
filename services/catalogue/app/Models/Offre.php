@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -46,5 +47,22 @@ class Offre extends Model
     public function reservations(): HasMany
     {
         return $this->hasMany(Reservation::class, 'offre_id');
+    }
+
+    /**
+     * Offres visibles sans compte : actives, non épuisées, et dont le
+     * fournisseur n'apparaît pas dans fournisseurs_bloques. Un visiteur n'a
+     * pas de marché : tout blocage (global ou propre à un marché) l'exclut.
+     */
+    public function scopeVisiblesAuPublic(Builder $requete): Builder
+    {
+        return $requete
+            ->where('offres.statut', 'active')
+            ->where('offres.quantite_disponible_kg', '>', 0)
+            ->whereNotExists(function ($bloques) {
+                $bloques->selectRaw('1')
+                    ->from('fournisseurs_bloques')
+                    ->whereColumn('fournisseurs_bloques.fournisseur_id', 'offres.fournisseur_id');
+            });
     }
 }
