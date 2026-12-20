@@ -119,3 +119,61 @@ spec:
               memory: 192Mi
             limits:
               memory: 512Mi
+---
+# Horloge du dispatch : expiration des offres, livreur suivant, publication de l'outbox.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: livraison-ticker
+  namespace: souk
+  labels:
+    app: livraison-ticker
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  # Une seule instance : l'ordre de publication de l'outbox est conservé.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: livraison-ticker
+  template:
+    metadata:
+      labels:
+        app: livraison-ticker
+    spec:
+      containers:
+        - name: livraison-ticker
+          image: souk/livraison:latest
+          imagePullPolicy: IfNotPresent
+          command: ["php", "artisan", "livraison:ticker"]
+          envFrom:
+            - configMapRef:
+                name: souk-config
+            - secretRef:
+                name: souk-secrets
+          env:
+            - name: APP_NAME
+              value: SOUK - Livraison (ticker)
+            - name: APP_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: souk-secrets
+                  key: APP_KEY_LIVRAISON
+            - name: DB_DATABASE
+              value: livraison_db
+            - name: SERVICE_NAME
+              value: livraison
+          # Battement réécrit à chaque tour : vivant s'il a moins de 30 s.
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "test $(( $(date +%s) - $(cat storage/app/ticker.battement 2>/dev/null || echo 0) )) -lt 30"]
+            initialDelaySeconds: 30
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi

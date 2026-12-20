@@ -36,6 +36,14 @@ x-laravel-environment: &laravel-environment
   JWT_ALGO: HS256
   PHP_CLI_SERVER_WORKERS: 4
 
+# Réglages du dispatch des livreurs (services/livraison/config/livraison.php).
+x-livraison-reglages: &livraison-reglages
+  DELAI_OFFRE_S: ${DELAI_OFFRE_S:-30}
+  MAX_OFFRES: ${MAX_OFFRES:-5}
+  RAYON_PROCHE_M: ${RAYON_PROCHE_M:-100}
+  DELAI_ATTENTE_CLIENT_MIN: ${DELAI_ATTENTE_CLIENT_MIN:-10}
+  POSITION_PEREMPTION_S: ${POSITION_PEREMPTION_S:-120}
+
 x-laravel-dependencies: &laravel-dependencies
   mysql:
     condition: service_healthy
@@ -289,6 +297,35 @@ services:
       - souk
 
   # -------------------------------------------------------------------------
+  # Relais de l'outbox de commandes (commande.prete_a_livrer,
+  # commande.client.*) : publie sur RabbitMQ les événements écrits dans la
+  # transaction des transitions. Healthcheck : fichier de battement < 30 s.
+  # -------------------------------------------------------------------------
+  commandes-outbox:
+    build:
+      context: ./services/commandes
+      dockerfile: ../../docker/php/Dockerfile
+    image: souk/commandes:local
+    container_name: souk-commandes-outbox
+    restart: unless-stopped
+    command: ["php", "artisan", "outbox:relayer"]
+    environment:
+      <<: *laravel-environment
+      APP_NAME: SOUK - Commandes (outbox)
+      APP_KEY: ${APP_KEY_COMMANDES}
+      DB_DATABASE: commandes_db
+      SERVICE_NAME: commandes
+    depends_on: *laravel-dependencies
+    healthcheck:
+      test: ["CMD-SHELL", "test $$(( $$(date +%s) - $$(cat storage/app/outbox.battement 2>/dev/null || echo 0) )) -lt 30"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    networks:
+      - souk
+
+  # -------------------------------------------------------------------------
   # Microservice stock-ventes — stock_ventes_db — /api/stock/*
   # -------------------------------------------------------------------------
   stock-ventes:
@@ -343,7 +380,7 @@ services:
     container_name: souk-livraison
     restart: unless-stopped
     environment:
-      <<: *laravel-environment
+      <<: [*laravel-environment, *livraison-reglages]
       APP_NAME: SOUK - Livraison
       APP_KEY: ${APP_KEY_LIVRAISON}
       DB_DATABASE: livraison_db
@@ -367,7 +404,7 @@ services:
     restart: unless-stopped
     command: ["php", "artisan", "rabbitmq:consommer"]
     environment:
-      <<: *laravel-environment
+      <<: [*laravel-environment, *livraison-reglages]
       APP_NAME: SOUK - Livraison (consommateur)
       APP_KEY: ${APP_KEY_LIVRAISON}
       DB_DATABASE: livraison_db
@@ -376,6 +413,35 @@ services:
     # Même contrôle que commandes-worker : le consommateur tourne en PID 1.
     healthcheck:
       test: ["CMD-SHELL", "tr '\\0' ' ' < /proc/1/cmdline | grep -q 'rabbitmq:consommer'"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    networks:
+      - souk
+
+  # -------------------------------------------------------------------------
+  # Horloge du dispatch (livraison:ticker, toutes les 2 s) : expire les offres,
+  # sollicite le livreur suivant, publie l'outbox de livraison.
+  # Healthcheck : fichier de battement < 30 s.
+  # -------------------------------------------------------------------------
+  livraison-ticker:
+    build:
+      context: ./services/livraison
+      dockerfile: ../../docker/php/Dockerfile
+    image: souk/livraison:local
+    container_name: souk-livraison-ticker
+    restart: unless-stopped
+    command: ["php", "artisan", "livraison:ticker"]
+    environment:
+      <<: [*laravel-environment, *livraison-reglages]
+      APP_NAME: SOUK - Livraison (ticker)
+      APP_KEY: ${APP_KEY_LIVRAISON}
+      DB_DATABASE: livraison_db
+      SERVICE_NAME: livraison
+    depends_on: *laravel-dependencies
+    healthcheck:
+      test: ["CMD-SHELL", "test $$(( $$(date +%s) - $$(cat storage/app/ticker.battement 2>/dev/null || echo 0) )) -lt 30"]
       interval: 15s
       timeout: 5s
       retries: 3
@@ -399,6 +465,7 @@ services:
       - "${PROMETHEUS_PORT:-9090}:9090"
     volumes:
       - ./infra/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/monitoring/alertes.yml:/etc/prometheus/alertes.yml:ro
       - prometheus_data:/prometheus
     networks:
       - souk

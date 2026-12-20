@@ -16,5 +16,7 @@
     <include file="changelogs/commandes_db/009-paniers.sql" relativeToChangelogFile="true"/>
     <include file="changelogs/commandes_db/010-commandes-client.sql" relativeToChangelogFile="true"/>
     <include file="changelogs/commandes_db/011-evenements-traites.sql" relativeToChangelogFile="true"/>
+    <include file="changelogs/commandes_db/012-livraison-temps-reel.sql" relativeToChangelogFile="true"/>
+    <include file="changelogs/commandes_db/013-outbox-evenements.sql" relativeToChangelogFile="true"/>
 
 </databaseChangeLog>

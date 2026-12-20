@@ -4,6 +4,7 @@ use App\Exceptions\ConflitMetier;
 use App\Exceptions\ServiceIndisponible;
 use App\Http\Controllers\MetriquesController;
 use App\Http\Middleware\CollecteMetriques;
+use App\Http\Middleware\ExigeLivreurValide;
 use App\Http\Middleware\ExigeRole;
 use App\Http\Middleware\VerifieJetonJwt;
 use App\Http\Middleware\VerifieJetonService;
@@ -49,6 +50,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'jwt' => VerifieJetonJwt::class,
             'role' => ExigeRole::class,
             'service' => VerifieJetonService::class,
+            'livreur_valide' => ExigeLivreurValide::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
@@ -94,10 +96,11 @@ return Application::configure(basePath: dirname(__DIR__))
         });
 
         $exceptions->render(function (ConflitMetier $e) {
-            return response()->json([
+            return response()->json(array_filter([
                 'erreur' => $e->getMessage(),
                 'code' => $e->codeErreur,
-            ], $e->statut);
+                'details' => $e->details,
+            ], fn ($valeur) => $valeur !== null), $e->statut);
         });
 
         $exceptions->render(function (ServiceIndisponible $e) {

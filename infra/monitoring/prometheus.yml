@@ -5,6 +5,10 @@ global:
   scrape_interval: 15s
   evaluation_interval: 15s
 
+# Alertes : outbox bloquée (RabbitMQ ou relais arrêté).
+rule_files:
+  - /etc/prometheus/alertes.yml
+
 scrape_configs:
   # Prometheus lui-même (santé de l'instance).
   - job_name: prometheus

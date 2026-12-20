@@ -18,9 +18,9 @@ class ConsommeEvenements extends Command
 {
     protected $signature = 'rabbitmq:consommer {--queue= : Nom de la queue (defaut : souk.livraison.evenements)}';
 
-    protected $description = 'Consomme commande.prete_a_livrer et cree les missions de livraison';
+    protected $description = 'Consomme commande.prete_a_livrer (missions) et commande.client.annulee';
 
-    private const ROUTING_KEYS = ['commande.prete_a_livrer'];
+    private const ROUTING_KEYS = TraitementEvenements::TYPES_SUPPORTES;
 
     public function handle(TraitementEvenements $traitement): int
     {

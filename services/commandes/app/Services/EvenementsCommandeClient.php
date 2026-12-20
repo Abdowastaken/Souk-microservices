@@ -8,21 +8,27 @@ use App\Models\CommandeClient;
 /**
  * Construit et publie les événements d'une commande client.
  *
- * Publication SYNCHRONE, appelée dans la transaction de la transition : si
- * RabbitMQ est injoignable, l'exception annule la transition (le marchand
- * réessaie). Un message publié dont la transaction échouerait ensuite est
- * sans danger : livraison ignore une commande déjà suivie et stock-ventes
- * ne crée qu'une vente par commande (ventes.commande_client_id UNIQUE).
+ * Appelée dans la transaction de la transition. L'événement est écrit dans
+ * l'outbox (listener EnregistreDansOutbox) : il n'existe que si la transition
+ * est validée, et le relais outbox:relayer le publie sur RabbitMQ même si le
+ * broker était indisponible au moment du clic. Les consommateurs dédupliquent
+ * par evenement_id (livraison ignore aussi une commande déjà suivie,
+ * stock-ventes ne crée qu'une vente par commande).
  */
 class EvenementsCommandeClient
 {
     /**
-     * Contrat exigé par services/livraison/app/Messaging/TraitementEvenements
-     * (branche feat/sprint2-livraison) : commande_id, client_id, marchand_id,
-     * adresse, ville, telephone_client obligatoires ; client_nom,
-     * client_prenom, marche_id, date_souhaitee, montant_total, lignes facultatifs.
+     * Contrat exigé par services/livraison/app/Messaging/TraitementEvenements :
+     * commande_id, client_id, marchand_id, adresse, ville, telephone_client
+     * obligatoires ; client_nom, client_prenom, marche_id, date_souhaitee,
+     * montant_total, lignes facultatifs. Dispatch (facultatifs pour livraison,
+     * toujours fournis ici) : destination_latitude / destination_longitude,
+     * frais_livraison, note, marche_nom, marche_ville, marche_latitude,
+     * marche_longitude (lus sur la fiche interne du marché).
+     *
+     * @param  array<string, mixed>  $marche
      */
-    public function preteALivrer(CommandeClient $commande): void
+    public function preteALivrer(CommandeClient $commande, array $marche = []): void
     {
         $this->publier('commande.prete_a_livrer', [
             'commande_id' => (string) $commande->id,
@@ -38,6 +44,14 @@ class EvenementsCommandeClient
             'date_souhaitee' => $commande->date_souhaitee?->format('Y-m-d'),
             'montant_total' => (string) $commande->montant_total,
             'lignes' => $this->lignes($commande),
+            'note' => $commande->note,
+            'frais_livraison' => (string) $commande->frais_livraison,
+            'destination_latitude' => $commande->destination_latitude === null ? null : (float) $commande->destination_latitude,
+            'destination_longitude' => $commande->destination_longitude === null ? null : (float) $commande->destination_longitude,
+            'marche_nom' => isset($marche['nom']) ? (string) $marche['nom'] : null,
+            'marche_ville' => isset($marche['ville']) ? (string) $marche['ville'] : null,
+            'marche_latitude' => isset($marche['latitude']) ? (float) $marche['latitude'] : null,
+            'marche_longitude' => isset($marche['longitude']) ? (float) $marche['longitude'] : null,
         ]);
     }
 

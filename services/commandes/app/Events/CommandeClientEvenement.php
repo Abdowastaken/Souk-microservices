@@ -11,7 +11,8 @@ use Illuminate\Support\Str;
  *
  *  - commande.prete_a_livrer   -> livraison (création de la mission) ;
  *  - commande.client.terminee  -> stock-ventes (vente en ligne) ;
- *  - commande.client.annulee   -> sans consommateur pour l'instant ;
+ *  - commande.client.annulee   -> livraison (mission annulée si le livreur
+ *    n'a pas encore récupéré la commande) ;
  *  - commande.client.echouee   -> sans consommateur pour l'instant
  *    (décision de stock requise chez le marchand).
  */

@@ -4,24 +4,34 @@ namespace App\Messaging;
 
 use App\Exceptions\ConflitMetier;
 use App\Models\Livraison;
+use App\Services\DispatchLivraison;
 use App\Services\ServiceLivraisons;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 /**
- * Traitement idempotent de commande.prete_a_livrer.
+ * Traitement idempotent des événements de commandes.
  *
- * L'insertion dans evenements_traites (insertOrIgnore), la creation de la
- * mission et son historique initial partagent la meme transaction. Un rejeu
- * du meme evenement ou d'un evenement pour une commande deja suivie est
- * acquitte sans creer de doublon. Un mode de livraison different de
- * "livraison" (retrait) est ignore et acquitte.
+ * commande.prete_a_livrer : l'insertion dans evenements_traites
+ * (insertOrIgnore), la création de la mission et son historique initial
+ * partagent la même transaction. Un rejeu du même événement ou d'un événement
+ * pour une commande déjà suivie est acquitté sans créer de doublon. Un mode de
+ * livraison différent de "livraison" (retrait) est ignoré et acquitté. Les
+ * champs du dispatch (destination, frais, note, marché) sont FACULTATIFS :
+ * l'ancien format reste accepté (le point de départ est alors lu sur la fiche
+ * interne du marché). Après le commit, la première offre part (dispatch).
+ *
+ * commande.client.annulee : mission annulée tant que le livreur n'a pas
+ * récupéré la commande (voir ServiceLivraisons::annulerPourCommande).
  */
 class TraitementEvenements
 {
-    private const TYPES_SUPPORTES = ['commande.prete_a_livrer'];
+    public const TYPES_SUPPORTES = ['commande.prete_a_livrer', 'commande.client.annulee'];
 
-    public function __construct(private readonly ServiceLivraisons $service) {}
+    public function __construct(
+        private readonly ServiceLivraisons $service,
+        private readonly DispatchLivraison $dispatch,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $enveloppe
@@ -46,7 +56,13 @@ class TraitementEvenements
             throw new InvalidArgumentException('Enveloppe invalide : payload attendu sous forme d’objet.');
         }
 
-        return DB::transaction(function () use ($evenementId, $payload) {
+        if ($type === 'commande.client.annulee') {
+            return $this->annulation($evenementId, $payload);
+        }
+
+        $livraisonCreee = null;
+
+        $resultat = DB::transaction(function () use ($evenementId, $payload, &$livraisonCreee) {
             $insere = DB::table('evenements_traites')->insertOrIgnore([
                 'evenement_id' => $evenementId,
             ]);
@@ -66,7 +82,7 @@ class TraitementEvenements
             }
 
             try {
-                $this->service->creerDansTransaction($donnees);
+                $livraisonCreee = (string) $this->service->creerDansTransaction($donnees)->id;
             } catch (ConflitMetier $exception) {
                 if ($exception->codeErreur === 'commande_deja_livree') {
                     return 'deja_traite';
@@ -76,6 +92,34 @@ class TraitementEvenements
             }
 
             return 'traite';
+        });
+
+        if ($livraisonCreee !== null) {
+            $this->dispatch->demarrerSansEchouer($livraisonCreee);
+        }
+
+        return $resultat;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return 'traite'|'deja_traite'|'ignore'
+     */
+    private function annulation(string $evenementId, array $payload): string
+    {
+        $commandeId = $this->identifiant($payload, 'commande_id');
+        $motif = is_string($payload['motif'] ?? null) ? trim($payload['motif']) : null;
+
+        return DB::transaction(function () use ($evenementId, $commandeId, $motif) {
+            $insere = DB::table('evenements_traites')->insertOrIgnore([
+                'evenement_id' => $evenementId,
+            ]);
+
+            if ($insere === 0) {
+                return 'deja_traite';
+            }
+
+            return $this->service->annulerPourCommande($commandeId, $motif === '' ? null : $motif);
         });
     }
 
@@ -113,7 +157,38 @@ class TraitementEvenements
             $donnees['marche_id'] = $this->identifiant($payload, 'marche_id');
         }
 
+        // Champs du dispatch, facultatifs (ancien format accepté).
+        [$donnees['destination_latitude'], $donnees['destination_longitude']] = $this->coordonnees($payload, 'destination_latitude', 'destination_longitude');
+        [$donnees['marche_latitude'], $donnees['marche_longitude']] = $this->coordonnees($payload, 'marche_latitude', 'marche_longitude');
+        $donnees['frais_livraison'] = $this->montantOuNull($payload['frais_livraison'] ?? null);
+        $donnees['note'] = $this->texteOptionnel($payload['note'] ?? null, 500);
+        $donnees['marche_nom'] = $this->texteOptionnel($payload['marche_nom'] ?? null, 150);
+        $donnees['marche_ville'] = $this->texteOptionnel($payload['marche_ville'] ?? null, 100);
+
         return $donnees;
+    }
+
+    /**
+     * Deux coordonnées ou aucune, dans les bornes.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array{0: float|null, 1: float|null}
+     */
+    private function coordonnees(array $payload, string $champLatitude, string $champLongitude): array
+    {
+        $latitude = $payload[$champLatitude] ?? null;
+        $longitude = $payload[$champLongitude] ?? null;
+
+        if ($latitude === null && $longitude === null) {
+            return [null, null];
+        }
+
+        if (! is_numeric($latitude) || ! is_numeric($longitude)
+            || abs((float) $latitude) > 90 || abs((float) $longitude) > 180) {
+            throw new InvalidArgumentException('Evenement invalide : '.$champLatitude.' / '.$champLongitude.' incorrects.');
+        }
+
+        return [round((float) $latitude, 6), round((float) $longitude, 6)];
     }
 
     /**
@@ -161,7 +236,7 @@ class TraitementEvenements
         }
 
         if (! is_string($valeur)) {
-            throw new InvalidArgumentException('Evenement invalide : nom du client non textuel.');
+            throw new InvalidArgumentException('Evenement invalide : champ textuel attendu.');
         }
 
         $texte = trim($valeur);
@@ -171,7 +246,7 @@ class TraitementEvenements
         }
 
         if (mb_strlen($texte) > $longueurMax) {
-            throw new InvalidArgumentException('Evenement invalide : nom du client trop long.');
+            throw new InvalidArgumentException('Evenement invalide : champ textuel trop long.');
         }
 
         return $texte;

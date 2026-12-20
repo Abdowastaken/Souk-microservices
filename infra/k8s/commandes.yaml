@@ -70,3 +70,110 @@ spec:
   ports:
     - port: 8000
       targetPort: 8000
+---
+# Relais de l'outbox de commandes (commande.prete_a_livrer, commande.client.*).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: commandes-outbox
+  namespace: souk
+  labels:
+    app: commandes-outbox
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  # Une seule instance : l'ordre de publication de l'outbox est conservé.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: commandes-outbox
+  template:
+    metadata:
+      labels:
+        app: commandes-outbox
+    spec:
+      containers:
+        - name: commandes-outbox
+          image: souk/commandes:latest
+          imagePullPolicy: IfNotPresent
+          command: ["php", "artisan", "outbox:relayer"]
+          envFrom:
+            - configMapRef:
+                name: souk-config
+            - secretRef:
+                name: souk-secrets
+          env:
+            - name: APP_NAME
+              value: SOUK - Commandes (outbox)
+            - name: APP_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: souk-secrets
+                  key: APP_KEY_COMMANDES
+            - name: DB_DATABASE
+              value: commandes_db
+            - name: SERVICE_NAME
+              value: commandes
+          # Battement réécrit à chaque tour : vivant s'il a moins de 30 s.
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "test $(( $(date +%s) - $(cat storage/app/outbox.battement 2>/dev/null || echo 0) )) -lt 30"]
+            initialDelaySeconds: 30
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+---
+# Consommateur RabbitMQ de commandes (livraison.* -> commandes client).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: commandes-worker
+  namespace: souk
+  labels:
+    app: commandes-worker
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: commandes-worker
+  template:
+    metadata:
+      labels:
+        app: commandes-worker
+    spec:
+      containers:
+        - name: commandes-worker
+          image: souk/commandes:latest
+          imagePullPolicy: IfNotPresent
+          command: ["php", "artisan", "rabbitmq:consommer"]
+          envFrom:
+            - configMapRef:
+                name: souk-config
+            - secretRef:
+                name: souk-secrets
+          env:
+            - name: APP_NAME
+              value: SOUK - Commandes (consommateur)
+            - name: APP_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: souk-secrets
+                  key: APP_KEY_COMMANDES
+            - name: DB_DATABASE
+              value: commandes_db
+            - name: SERVICE_NAME
+              value: commandes
+          resources:
+            requests:
+              cpu: 50m
+              memory: 192Mi
+            limits:
+              memory: 512Mi

@@ -31,9 +31,13 @@ class CommandeClientResource extends JsonResource
             'telephone_contact' => $this->telephone_contact,
             'adresse_livraison' => $this->adresse_livraison,
             'ville' => $this->ville,
+            'destination_latitude' => $this->destination_latitude === null ? null : (float) $this->destination_latitude,
+            'destination_longitude' => $this->destination_longitude === null ? null : (float) $this->destination_longitude,
             'note' => $this->note,
             'date_souhaitee' => $this->date_souhaitee?->format('Y-m-d'),
             'statut' => $this->statut,
+            // Étape transmise par livraison (jamais la position du livreur).
+            'livraison_etape' => $this->livraison_etape,
             'statut_paiement' => $this->statut_paiement,
             'sous_total' => $this->sousTotal(),
             'frais_livraison' => $this->frais_livraison,

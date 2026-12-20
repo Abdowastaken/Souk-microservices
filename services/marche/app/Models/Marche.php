@@ -17,6 +17,8 @@ class Marche extends Model
         'nom',
         'ville',
         'adresse',
+        'latitude',
+        'longitude',
         'responsable_id',
         'tolerance_poids_pct',
         'seuil_alerte_strikes',
@@ -28,6 +30,8 @@ class Marche extends Model
     protected $casts = [
         'id' => 'string',
         'responsable_id' => 'string',
+        'latitude' => 'decimal:6',
+        'longitude' => 'decimal:6',
         'tolerance_poids_pct' => 'decimal:2',
         'seuil_alerte_strikes' => 'integer',
         'seuil_suspension_strikes' => 'integer',

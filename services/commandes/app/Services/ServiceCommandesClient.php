@@ -27,6 +27,12 @@ use Throwable;
  *    ou marchand) avant la prise en charge par le livreur ;
  *  - après un échec de livraison, rien n'est remis en vente : le marchand
  *    décide (remettre_en_stock ou perte), une seule fois.
+ *
+ * Livraison : « Prête » exige un marché géolocalisé (fiche interne de
+ * marche) ; l'événement commande.prete_a_livrer porte le point de départ, la
+ * destination choisie par le client et les frais. Les étapes reçues de
+ * livraison (livreur trouvé, en route, arrivé, sans livreur) sont copiées
+ * dans livraison_etape, jamais la position du livreur.
  */
 class ServiceCommandesClient
 {
@@ -62,7 +68,16 @@ class ServiceCommandesClient
         private readonly ClientStock $stock,
         private readonly ClientAuthUsers $authUsers,
         private readonly EvenementsCommandeClient $evenements,
+        private readonly ClientMarche $marches,
     ) {}
+
+    /** Étapes reçues de livraison => statuts de commande où elles s'appliquent. */
+    private const ETAPES = [
+        'vers_marche' => ['prete_a_livrer'],
+        'sans_livreur' => ['prete_a_livrer'],
+        'recherche' => ['prete_a_livrer'],
+        'arrive' => ['en_livraison'],
+    ];
 
     /**
      * Valide le panier du client en UNE commande chez son marchand.
@@ -148,6 +163,8 @@ class ServiceCommandesClient
                     'telephone_contact' => trim($donnees['telephone_contact']),
                     'adresse_livraison' => $livraison ? trim((string) $donnees['adresse_livraison']) : null,
                     'ville' => $livraison ? trim((string) $donnees['ville']) : ($donnees['ville'] ?? null),
+                    'destination_latitude' => $livraison ? round((float) $donnees['destination_latitude'], 6) : null,
+                    'destination_longitude' => $livraison ? round((float) $donnees['destination_longitude'], 6) : null,
                     'note' => $donnees['note'] ?? null,
                     'date_souhaitee' => $donnees['date_souhaitee'] ?? null,
                     'statut' => 'en_attente',
@@ -223,9 +240,62 @@ class ServiceCommandesClient
         return $this->transitionner($commande, 'preparer', $acteurId, 'marchand');
     }
 
+    /**
+     * « Prête » : pour une livraison, lit le marché (point de départ) AVANT la
+     * transaction ; un marché sans coordonnées bloque la recherche de livreur.
+     */
     public function prete(CommandeClient $commande, string $acteurId): CommandeClient
     {
-        return $this->transitionner($commande, 'prete', $acteurId, 'marchand');
+        $marche = null;
+
+        if (self::cible($commande, 'prete') === 'prete_a_livrer') {
+            $marche = $commande->marche_id !== null ? $this->marches->marche((string) $commande->marche_id) : null;
+
+            if ($marche === null || ($marche['latitude'] ?? null) === null || ($marche['longitude'] ?? null) === null) {
+                throw new ConflitMetier(
+                    'Le marché n’a pas de coordonnées GPS : la recherche d’un livreur est impossible. Contactez l’administrateur.',
+                    'marche_sans_coordonnees',
+                    409,
+                );
+            }
+        }
+
+        return $this->transitionner($commande, 'prete', $acteurId, 'marchand', null, ['marche' => $marche]);
+    }
+
+    /**
+     * livraison.demarree (consommateur RabbitMQ) : le livreur a récupéré la
+     * commande au marché, elle part vers le client.
+     */
+    public function livraisonDemarree(CommandeClient $commande): CommandeClient
+    {
+        return $this->transitionner($commande, 'livraison_demarree', null, 'systeme', null, ['etape' => 'vers_client']);
+    }
+
+    /**
+     * Copie une étape de livraison (sans changer le statut). Renvoie false si
+     * le statut de la commande ne s'y prête plus (message tardif ou rejoué).
+     */
+    public function etapeLivraison(CommandeClient $commande, string $etape): bool
+    {
+        $statuts = self::ETAPES[$etape] ?? null;
+
+        if ($statuts === null) {
+            throw new \InvalidArgumentException('Étape de livraison inconnue : '.$etape);
+        }
+
+        return DB::transaction(function () use ($commande, $etape, $statuts) {
+            /** @var CommandeClient $verrou */
+            $verrou = CommandeClient::query()->lockForUpdate()->findOrFail($commande->id);
+
+            if ($verrou->mode_reception !== 'livraison' || ! in_array($verrou->statut, $statuts, true)) {
+                return false;
+            }
+
+            $verrou->update(['livraison_etape' => $etape]);
+
+            return true;
+        });
     }
 
     public function retraitEffectue(CommandeClient $commande, string $acteurId): CommandeClient
@@ -319,7 +389,10 @@ class ServiceCommandesClient
         return $regle['vers'];
     }
 
-    private function transitionner(CommandeClient $commande, string $action, ?string $acteurId, string $role, ?string $motif = null): CommandeClient
+    /**
+     * @param  array{marche?: array<string, mixed>|null, etape?: string}  $contexte
+     */
+    private function transitionner(CommandeClient $commande, string $action, ?string $acteurId, string $role, ?string $motif = null, array $contexte = []): CommandeClient
     {
         $regle = self::TRANSITIONS[$action];
 
@@ -327,7 +400,7 @@ class ServiceCommandesClient
             throw new ConflitMetier('Action réservée : '.implode(', ', $regle['roles']).'.', 'role_insuffisant', 403);
         }
 
-        $resultat = DB::transaction(function () use ($commande, $action, $acteurId, $role, $motif) {
+        $resultat = DB::transaction(function () use ($commande, $action, $acteurId, $role, $motif, $contexte) {
             /** @var CommandeClient $verrou */
             $verrou = CommandeClient::query()->with('lignes')->lockForUpdate()->findOrFail($commande->id);
             $cible = self::cible($verrou, $action);
@@ -356,6 +429,14 @@ class ServiceCommandesClient
                 $attributs['decision_stock'] = 'en_attente';
             }
 
+            if ($cible === 'prete_a_livrer') {
+                $attributs['livraison_etape'] = 'recherche';
+            }
+
+            if (isset($contexte['etape'])) {
+                $attributs['livraison_etape'] = $contexte['etape'];
+            }
+
             $verrou->update($attributs);
             $this->historiser($verrou, $cible, $acteurId, $role, $motif);
 
@@ -364,7 +445,7 @@ class ServiceCommandesClient
             }
 
             match (true) {
-                $cible === 'prete_a_livrer' => $this->evenements->preteALivrer($verrou),
+                $cible === 'prete_a_livrer' => $this->evenements->preteALivrer($verrou, (array) ($contexte['marche'] ?? [])),
                 in_array($cible, ['retiree', 'livree'], true) => $this->evenements->terminee($verrou),
                 $action === 'echec_livraison' => $this->evenements->echouee($verrou),
                 $cible === 'annulee' => $this->evenements->annulee($verrou, $precedent),

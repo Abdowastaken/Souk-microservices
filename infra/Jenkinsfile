@@ -44,6 +44,15 @@ pipeline {
             }
         }
 
+        // Les processus longs (ticker de livraison, relais de l'outbox de
+        // commandes) font un passage complet sans erreur.
+        stage('Smoke workers') {
+            steps {
+                sh 'docker compose run --rm -T --no-deps livraison-ticker php artisan livraison:ticker --une-fois'
+                sh 'docker compose run --rm -T --no-deps commandes-outbox php artisan outbox:relayer --une-fois'
+            }
+        }
+
         stage('Build Frontend') {
             steps {
                 dir('frontend') {

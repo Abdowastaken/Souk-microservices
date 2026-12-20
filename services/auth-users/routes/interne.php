@@ -28,6 +28,11 @@ Route::middleware('service')->group(function () {
         ->whereNumber('id')
         ->name('interne.clients.montrer');
 
+    // livraison : validation, marché et contact d'un livreur (jamais CIN ni email).
+    Route::get('livreurs/{id}', [InterneUtilisateurController::class, 'livreur'])
+        ->whereNumber('id')
+        ->name('interne.livreurs.montrer');
+
     // stock-ventes : marché d'un marchand (rattachement des stocks existants).
     Route::get('marchands/{id}', [InterneUtilisateurController::class, 'marchand'])
         ->whereNumber('id')

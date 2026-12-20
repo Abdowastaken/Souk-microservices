@@ -14,6 +14,8 @@ class MarcheResource extends JsonResource
             'nom' => $this->nom,
             'ville' => $this->ville,
             'adresse' => $this->adresse,
+            'latitude' => $this->latitude === null ? null : (float) $this->latitude,
+            'longitude' => $this->longitude === null ? null : (float) $this->longitude,
             'responsable_id' => $this->responsable_id === null ? null : (string) $this->responsable_id,
             'tolerance_poids_pct' => $this->tolerance_poids_pct,
             'seuil_alerte_strikes' => $this->seuil_alerte_strikes,

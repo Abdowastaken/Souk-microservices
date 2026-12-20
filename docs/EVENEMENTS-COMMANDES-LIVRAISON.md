@@ -1,13 +1,16 @@
-# Événements commandes client ↔ livraison ↔ stock-ventes (SOUK-36)
+# Événements commandes client ↔ livraison ↔ stock-ventes
 
 Ce document décrit le contrat **réel** des messages échangés autour d'une commande
-client (`commandes_db.commandes_client`). Il remplace la version de la branche
-`feature/api-panier-commande` (b70cf22), qui décrivait des événements
-`commande.client.validee / acceptee / annulee` et `livraison.statut_modifie` qu'aucun
-service ne produit ni ne consomme.
+client (`commandes_db.commandes_client`) et de sa mission de livraison
+(`livraison_db.livraisons`) : SOUK-36 (commande sur le stock du marchand), puis
+dispatch des livreurs un par un, suivi GPS et alerte de proximité.
 
-Référence du consommateur livraison : `services/livraison/app/Messaging/TraitementEvenements.php`
-et les événements `LivraisonLivree` / `LivraisonEchouee` (branche `feat/sprint2-livraison`).
+Références :
+- producteur commandes : `services/commandes/app/Services/EvenementsCommandeClient.php` ;
+- consommateur commandes : `services/commandes/app/Messaging/TraitementEvenements.php` ;
+- producteur livraison : `services/livraison/app/Events/EvenementLivraison.php`
+  (types) et `ServiceLivraisons::payload()` (champs communs) ;
+- consommateur livraison : `services/livraison/app/Messaging/TraitementEvenements.php`.
 
 ## Transport
 
@@ -19,33 +22,43 @@ et les événements `LivraisonLivree` / `LivraisonEchouee` (branche `feat/sprint
 {
   "evenement_id": "uuid v4",
   "type": "commande.prete_a_livrer",
-  "survenu_le": "2026-12-20T10:15:00+00:00",
+  "survenu_le": "2026-12-20T10:15:00+01:00",
   "correlation_id": "uuid v4",
   "payload": { }
 }
 ```
 
+- **Outbox transactionnelle** (commandes et livraison, table `outbox_evenements`) :
+  l'événement est écrit dans la **même transaction** que le changement d'état ;
+  il n'existe donc que si la transition est validée. Un relais le publie ensuite
+  sur RabbitMQ, dans l'ordre d'écriture, avec reprises (2^n s, 60 s au plus) :
+  `commandes-outbox` (`php artisan outbox:relayer`) et `livraison-ticker`
+  (`php artisan livraison:ticker`). RabbitMQ arrêté : les transitions
+  continuent, les événements partent au retour du broker.
+  Jauges Prometheus : `souk_outbox_evenements_en_attente{service}` et
+  `souk_outbox_plus_ancien_secondes{service}` (alerte `OutboxBloquee` > 120 s).
 - Idempotence : chaque consommateur insère `evenement_id` dans sa table
-  `evenements_traites` dans la même transaction que l'effet métier ; un rejeu est
-  acquitté sans effet.
+  `evenements_traites` dans la même transaction que l'effet métier ; un rejeu
+  (y compris une republication par le relais) est acquitté sans effet.
+
+Les événements de **gros** (`commande.receptionnee`, `fournisseur.suspendu`) gardent
+leur publication directe ; ils ne sont pas concernés par ce document.
 
 ## Publiés par commandes
-
-La publication est synchrone et a lieu **dans la transaction** de la transition :
-si RabbitMQ est injoignable, la transition est annulée (503) et le marchand réessaie.
-Un message publié dont la transaction échouerait ensuite reste sans danger
-(voir « dédoublonnage » de chaque consommateur).
 
 ### `commande.prete_a_livrer` → livraison
 
 Publié quand le marchand clique « Prête » sur une commande en **livraison**
-(`en_preparation` → `prete_a_livrer`). Aucun événement pour un retrait.
+(`en_preparation` → `prete_a_livrer`, `livraison_etape = recherche`). Avant la
+transition, commandes lit la fiche interne du marché (`GET marche:/interne/marches/{id}`) :
+un marché sans coordonnées GPS renvoie **409 `marche_sans_coordonnees`** et rien
+n'est publié. Aucun événement pour un retrait.
 
 | Champ | Type | Obligatoire pour livraison | Source |
 |---|---|---|---|
 | `commande_id` | chaîne d'entiers | oui | `commandes_client.id` |
-| `client_id` | chaîne d'entiers | oui | `commandes_client.client_id` |
-| `client_nom`, `client_prenom` | chaîne ≤ 100 ou null | non | copies d'auth-users (`/interne/clients/{id}`) |
+| `client_id` | chaîne d'entiers | oui | |
+| `client_nom`, `client_prenom` | chaîne ≤ 100 ou null | non | copies d'auth-users |
 | `marchand_id` | chaîne d'entiers | oui | |
 | `marche_id` | chaîne d'entiers ou null | non | marché du stock |
 | `mode_livraison` | `"livraison"` | oui (sinon ignoré) | |
@@ -53,17 +66,37 @@ Publié quand le marchand clique « Prête » sur une commande en **livraison**
 | `ville` | chaîne ≤ 100 | oui | |
 | `telephone_client` | chaîne ≤ 30 | oui | `telephone_contact` |
 | `date_souhaitee` | `AAAA-MM-JJ` ou null | non | |
-| `montant_total` | décimal ≥ 0 | non | lignes + frais de livraison |
+| `montant_total` | décimal ≥ 0 | non | lignes + frais |
 | `lignes` | tableau | non | `[{stock_id, produit_id, produit_nom, quantite_kg, prix_kg}]` |
+| `note` | chaîne ≤ 500 ou null | non | note du client |
+| `frais_livraison` | décimal ≥ 0 | non | |
+| `destination_latitude`, `destination_longitude` | nombres (les deux ou aucun) | non | repère posé par le client |
+| `marche_nom` | chaîne ≤ 150 | non | fiche interne du marché |
+| `marche_ville` | chaîne ≤ 100 | non | idem |
+| `marche_latitude`, `marche_longitude` | nombres (les deux ou aucun) | non | idem |
+
+Les champs ajoutés pour le dispatch sont **facultatifs** pour le consommateur :
+l'ancien format reste accepté. Sans point de départ, livraison lit lui-même la
+fiche du marché (`marche_id`) ; sans destination, l'alerte des 100 m est impossible.
 
 Dédoublonnage côté livraison : une seule mission par `commande_id`.
-Le test de contrat `CommandeClientTest::test_parcours_livraison_jusqu_a_prete_a_livrer_publie_le_contrat_de_livraison`
-applique les règles de `validerPayload()` du consommateur livraison.
+Tests de contrat : `CommandeClientTest::test_parcours_livraison_jusqu_a_prete_a_livrer_publie_le_contrat_de_livraison`
+(commandes) et `LivraisonTest::test_nouveau_format_prete_a_livrer_garde_destination_frais_note_et_marche`
+(livraison).
+
+### `commande.client.annulee` → livraison
+
+`{commande_id, client_id, marchand_id, marche_id, mode_reception, statut_precedent, motif}`.
+
+Effet côté livraison : si la mission est `a_affecter` ou `acceptee` (le livreur
+n'a pas encore récupéré la commande), elle passe `annulee`, les offres en attente
+sont annulées et le livreur engagé redevient disponible ; un
+`livraison.offre_annulee` le prévient. Mission déjà `en_cours` : ignorée et
+journalisée (le marchand ne peut d'ailleurs plus annuler à ce stade : 409).
 
 ### `commande.client.terminee` → stock-ventes
 
-Publié quand la commande devient `retiree` (retrait effectué) ou `livree`
-(après `livraison.livree`).
+Publié quand la commande devient `retiree` ou `livree`.
 
 ```json
 {
@@ -74,49 +107,62 @@ Publié quand la commande devient `retiree` (retrait effectué) ou `livree`
 }
 ```
 
-stock-ventes crée une vente confirmée `canal = en_ligne` (sans second mouvement de
-stock : la quantité est sortie à la réservation) et passe les réservations à
-`vendue`. Dédoublonnage : `ventes.commande_client_id` est UNIQUE.
+stock-ventes crée une vente confirmée `canal = en_ligne`. Dédoublonnage :
+`ventes.commande_client_id` UNIQUE.
 
-### `commande.client.annulee` et `commande.client.echouee` (sans consommateur)
+### `commande.client.echouee` (notifications)
 
-- `commande.client.annulee` : `{commande_id, client_id, marchand_id, marche_id, mode_reception, statut_precedent, motif}`.
-- `commande.client.echouee` : `{commande_id, client_id, marchand_id, marche_id, mode_reception, motif, decision_stock: "en_attente"}`.
+`{commande_id, client_id, marchand_id, marche_id, mode_reception, motif, decision_stock: "en_attente"}`.
 
-Aucun service ne les consomme encore. Ils sont publiés pour le futur service de
-notifications (prévenir le marchand qu'une décision de stock est requise) et pour
-que livraison puisse un jour retirer une mission annulée (voir « Limites »).
+## Publiés par livraison
+
+Tous les payloads `livraison.*` portent :
+
+```json
+{
+  "livraison_id": "12", "commande_id": "42", "client_id": "81", "marchand_id": "3",
+  "livreur_id": "82", "marche_id": "1", "etape": "vers_marche"
+}
+```
+
+`livreur_id` est `null` tant qu'aucun livreur n'est engagé (sauf pour les
+événements d'offre, où il désigne le livreur sollicité). `etape` vaut
+`recherche | sans_livreur | vers_marche | vers_client | arrive | livree | echec | annulee`.
+**Aucun événement ne contient la position GPS du livreur.**
+
+| Type | Quand | Champs en plus | Consommateurs |
+|---|---|---|---|
+| `livraison.offre_envoyee` | une offre part vers UN livreur (30 s) | `offre_id, rang, expire_le, delai_s, marche_nom, distance_livreur_marche_m, distance_marche_client_m, frais_livraison` (aucune donnée du client) | notifications (livreur) |
+| `livraison.offre_expiree` | 30 s sans réponse | `offre_id` | notifications (livreur) |
+| `livraison.offre_annulee` | commande annulée | `offre_id` (null pour une course), `course_annulee` | notifications (livreur) |
+| `livraison.acceptee` | un livreur accepte | `offre_id, livreur_prenom` | commandes (`vers_marche`), notifications |
+| `livraison.demarree` | « Récupérée » | — | commandes (`en_livraison`, `vers_client`), notifications |
+| `livraison.proche` | livreur ≤ 100 m de la destination, précision ≤ 80 m, une seule fois | `distance_m, rayon_m` | commandes (`arrive`), notifications (alerte client) |
+| `livraison.livree` | « Livrée » | `date_reelle` | commandes (`livree`, paiement), notifications |
+| `livraison.echouee` | échec signalé ou client injoignable | `motif` (`client_injoignable` ou texte libre), `decision_stock_requise: true` | commandes (`annulee`, décision de stock), notifications |
+| `livraison.sans_livreur` | aucun candidat ou `MAX_OFFRES` atteint | `raison` (`aucun_livreur_disponible`, `offres_epuisees`, `marche_sans_coordonnees`), `offres_envoyees` | commandes (`sans_livreur`), notifications (marchand) |
+| `livraison.recherche_relancee` | le marchand relance | — | commandes (`recherche`) |
 
 ## Consommés par commandes (`commandes-worker`, queue `souk.commandes.evenements`)
 
-### `livraison.livree`
+| Type | Effet sur `commandes_client` |
+|---|---|
+| `livraison.acceptee` | `livraison_etape = vers_marche` (si `prete_a_livrer`) |
+| `livraison.demarree` | transition `livraison_demarree` : `prete_a_livrer` → `en_livraison`, `livraison_etape = vers_client` |
+| `livraison.proche` | `livraison_etape = arrive` (si `en_livraison`) |
+| `livraison.sans_livreur` | `livraison_etape = sans_livreur` (si `prete_a_livrer`) |
+| `livraison.recherche_relancee` | `livraison_etape = recherche` (si `prete_a_livrer`) |
+| `livraison.livree` | `prete_a_livrer` ou `en_livraison` → `livree`, `statut_paiement = paye`, puis `commande.client.terminee` |
+| `livraison.echouee` | `prete_a_livrer` ou `en_livraison` → `annulee`, `decision_stock = en_attente` ; le stock n'est **pas** remis en vente |
 
-Payload (`LivraisonLivree`) : `{livraison_id, commande_id, livreur_id, date_reelle}`.
-Effet : `prete_a_livrer | en_livraison` → `livree`, `statut_paiement = paye`
-(paiement à la remise), historique (acteur `systeme`), puis publication de
-`commande.client.terminee`.
-
-### `livraison.echouee`
-
-Payload (`LivraisonEchouee`) : `{livraison_id, commande_id, livreur_id, motif}`.
-Effet : `prete_a_livrer | en_livraison` → `annulee`, `motif` = motif de l'échec,
-`decision_stock = en_attente`. Le stock n'est **pas** remis en vente : le marchand
-choisit ensuite `POST /api/commandes/client/{id}/decision-stock`
-(`remettre_en_stock` → libération, `perte` → mouvement « perte » sans changer la quantité).
-
-### Règles communes
-
-- Tout autre type est acquitté sans effet (`ignore`).
-- Commande inconnue, ou statut qui n'autorise plus la transition (déjà livrée,
-  annulée par le marchand) : acquitté et journalisé, jamais de retour en arrière.
-- `commande_id` non numérique : rejet vers la DLQ.
+Règles communes : tout autre type est acquitté sans effet ; commande inconnue ou
+statut incompatible (message tardif) : acquitté et journalisé, jamais de retour
+en arrière ; `commande_id` non numérique : DLQ.
 
 ## Limites connues
 
-1. livraison ne publie pas encore d'événement « acceptée » ni « démarrée » : la
-   commande reste `prete_a_livrer` jusqu'à `livree` ou `echouee`. La transition
-   `livraison_demarree` (`prete_a_livrer` → `en_livraison`) existe dans la machine à
-   états mais n'est déclenchée par rien. À traiter avec le dispatch (ticket suivant).
-2. Le marchand peut annuler une commande `prete_a_livrer` : la mission créée côté
-   livraison n'est pas retirée, car livraison ne consomme aucun événement
-   d'annulation. `commande.client.annulee` est publié pour le permettre.
+1. Course entre « Récupérée » et une annulation du marchand au même instant : les
+   deux services peuvent diverger (commande `annulee`, mission `en_cours`).
+   Chaque côté journalise le message ignoré ; à surveiller.
+2. Un livreur ne reçoit qu'une offre par mission (UNIQUE `livraison_id, livreur_id`) :
+   une relance ne sollicite que des livreurs pas encore sollicités pour cette mission.

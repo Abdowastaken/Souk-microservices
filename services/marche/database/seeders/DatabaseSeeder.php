@@ -26,6 +26,9 @@ class DatabaseSeeder extends Seeder
             [
                 'ville' => 'Casablanca',
                 'adresse' => 'Rue Ibn Batouta, Derb Omar',
+                // Derb Omar, Casablanca (point de départ des livraisons).
+                'latitude' => 33.596500,
+                'longitude' => -7.610800,
                 'responsable_id' => 2,
                 'tolerance_poids_pct' => 2.00,
                 'seuil_alerte_strikes' => 3,

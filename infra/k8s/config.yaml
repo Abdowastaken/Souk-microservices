@@ -30,6 +30,12 @@ data:
   RABBITMQ_VHOST: /
   JWT_TTL: "120"
   JWT_ALGO: HS256
+  # Dispatch des livreurs (services/livraison/config/livraison.php).
+  DELAI_OFFRE_S: "30"
+  MAX_OFFRES: "5"
+  RAYON_PROCHE_M: "100"
+  DELAI_ATTENTE_CLIENT_MIN: "10"
+  POSITION_PEREMPTION_S: "120"
 ---
 # Secrets de DÉMONSTRATION. En production : External Secrets / Sealed Secrets.
 apiVersion: v1

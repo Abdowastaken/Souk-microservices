@@ -22,6 +22,9 @@ class MarcheRequest extends FormRequest
             'nom' => [$creation ? 'required' : 'sometimes', 'string', 'max:150'],
             'ville' => [$creation ? 'required' : 'sometimes', 'string', 'max:100'],
             'adresse' => ['nullable', 'string', 'max:255'],
+            // Coordonnées GPS : toutes deux ou aucune (point de départ des livraisons).
+            'latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],
             'responsable_id' => ['nullable', 'integer', 'min:1'],
             'tolerance_poids_pct' => ['sometimes', 'numeric', 'min:0', 'max:100'],
             'seuil_alerte_strikes' => ['sometimes', 'integer', 'min:1', 'max:100'],
@@ -53,6 +56,12 @@ class MarcheRequest extends FormRequest
         return [
             'nom.required' => 'Le nom du marché est obligatoire.',
             'ville.required' => 'La ville est obligatoire.',
+            'latitude.numeric' => 'La latitude doit être un nombre.',
+            'latitude.between' => 'La latitude doit être comprise entre -90 et 90.',
+            'latitude.required_with' => 'Renseignez la latitude avec la longitude.',
+            'longitude.numeric' => 'La longitude doit être un nombre.',
+            'longitude.between' => 'La longitude doit être comprise entre -180 et 180.',
+            'longitude.required_with' => 'Renseignez la longitude avec la latitude.',
         ];
     }
 }

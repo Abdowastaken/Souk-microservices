@@ -2,31 +2,33 @@
 
 namespace App\Providers;
 
-use App\Events\LivraisonEchouee;
-use App\Events\LivraisonLivree;
-use App\Listeners\PublieEvenementRabbitMq;
-use Illuminate\Support\Facades\Event;
+use App\Support\UtilisateurConnecte;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
     public function register(): void
     {
         //
     }
 
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
-        // Événements métier publiés sur RabbitMQ (exchange souk.events).
-        // Enregistrement explicite : la découverte automatique est désactivée
-        // dans bootstrap/app.php (sinon chaque événement serait publié deux fois).
-        Event::listen(LivraisonLivree::class, PublieEvenementRabbitMq::class);
-        Event::listen(LivraisonEchouee::class, PublieEvenementRabbitMq::class);
+        // Les événements métier ne passent plus par des listeners : ils sont
+        // écrits dans l'outbox (App\Messaging\Outbox) dans la transaction du
+        // changement d'état, puis publiés par livraison:ticker.
+
+        // Position GPS : 12 envois par minute et par livreur (un toutes les
+        // 10 s côté frontend), quelle que soit l'adresse IP.
+        RateLimiter::for('position-livreur', function (Request $request) {
+            return Limit::perMinute(12)->by('livreur:'.(UtilisateurConnecte::id($request) ?: $request->ip()))
+                ->response(fn () => response()->json([
+                    'erreur' => 'Trop de positions envoyées : patientez quelques secondes.',
+                    'code' => 'trop_de_requetes',
+                ], 429));
+        });
     }
 }

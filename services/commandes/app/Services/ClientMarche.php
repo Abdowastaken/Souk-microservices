@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\Http;
 
 /**
  * Client REST vers marche : lecture des règles d'un marché (tolérance de poids
- * et seuils de strikes). Ces valeurs ne sont jamais devinées localement.
+ * et seuils de strikes) et de sa fiche interne (nom, ville, coordonnées GPS,
+ * point de départ des livraisons). Ces valeurs ne sont jamais devinées localement.
  */
 class ClientMarche
 {
@@ -45,5 +46,36 @@ class ClientMarche
             'duree_strike_mois' => (int) $reponse->json('duree_strike_mois'),
             'statut' => (string) $reponse->json('statut'),
         ];
+    }
+
+    /**
+     * Fiche interne d'un marché (GET /interne/marches/{id}, jeton de service).
+     *
+     * @return array{id: string, nom: string, adresse: string|null, ville: string, latitude: float|null, longitude: float|null}|null
+     */
+    public function marche(string $marcheId): ?array
+    {
+        $url = rtrim((string) config('souk.urls.marche'), '/').'/interne/marches/'.$marcheId;
+
+        try {
+            $reponse = Http::withHeaders(['X-Service-Token' => (string) config('souk.service_token')])
+                ->acceptJson()
+                ->timeout((int) config('souk.timeout_interne'))
+                ->get($url);
+        } catch (ConnectionException $exception) {
+            throw new ServiceIndisponible('Le service marche est indisponible.', $exception);
+        }
+
+        if ($reponse->status() === 404) {
+            return null;
+        }
+
+        if (! $reponse->successful()) {
+            throw new ServiceIndisponible('marche a refusé la requête interne (HTTP '.$reponse->status().').');
+        }
+
+        $marche = $reponse->json('marche');
+
+        return is_array($marche) ? $marche : null;
     }
 }

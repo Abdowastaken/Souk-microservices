@@ -8,6 +8,7 @@ use App\Http\Requests\FiltresLivraisonRequest;
 use App\Http\Requests\SignalerEchecRequest;
 use App\Http\Resources\LivraisonResource;
 use App\Models\Livraison;
+use App\Services\DispatchLivraison;
 use App\Services\ServiceLivraisons;
 use App\Support\UtilisateurConnecte;
 use Illuminate\Http\JsonResponse;
@@ -16,13 +17,19 @@ use Illuminate\Http\Request;
 /**
  * Missions de livraison (/api/livraison).
  *
- * Le livreur consulte les missions disponibles, accepte, demarre, cloture
- * ou signale un echec. Le client, le livreur assigne et l'admin consultent
- * le suivi. L'admin peut creer une mission manuellement.
+ * Les livreurs ne choisissent plus une mission dans une liste : ils
+ * reçoivent des offres une par une (LivreurController). Le livreur ASSIGNÉ
+ * démarre (« Récupérée »), clôture, signale un échec ou annule pour client
+ * injoignable. Le client, le marchand concernés, le livreur assigné et
+ * l'admin consultent le suivi ; le marchand relance une recherche restée sans
+ * livreur. L'admin crée une mission manuellement et voit la file d'attente.
  */
 class LivraisonController extends Controller
 {
-    public function __construct(private readonly ServiceLivraisons $service) {}
+    public function __construct(
+        private readonly ServiceLivraisons $service,
+        private readonly DispatchLivraison $dispatch,
+    ) {}
 
     public function index(FiltresLivraisonRequest $request): JsonResponse
     {
@@ -51,6 +58,9 @@ class LivraisonController extends Controller
         ]);
     }
 
+    /**
+     * File des missions en recherche de livreur : admin uniquement.
+     */
     public function disponibles(FiltresLivraisonRequest $request): JsonResponse
     {
         $filtres = $request->validated();
@@ -103,17 +113,26 @@ class LivraisonController extends Controller
         $donnees['acteur_role'] = UtilisateurConnecte::role($request) ?: 'admin';
 
         $livraison = $this->service->creer($donnees);
+        $this->dispatch->demarrerSansEchouer((string) $livraison->id);
 
         return response()->json([
-            'livraison' => new LivraisonResource($livraison),
+            'livraison' => new LivraisonResource($livraison->fresh(['historique'])),
         ], 201);
     }
 
-    public function accepter(Request $request, Livraison $livraison): JsonResponse
+    /**
+     * Marchand propriétaire : relance la recherche d'une mission sans livreur.
+     */
+    public function relancer(Request $request, string $commande_id): JsonResponse
     {
-        $livraison = $this->service->accepter($livraison, UtilisateurConnecte::id($request));
+        $livraison = $this->dispatch->relancer($commande_id, UtilisateurConnecte::id($request));
 
         return $this->reponse($livraison);
+    }
+
+    public function annulerClientAbsent(Request $request, Livraison $livraison): JsonResponse
+    {
+        return $this->reponse($this->service->annulerClientAbsent($livraison, UtilisateurConnecte::id($request)));
     }
 
     public function demarrer(Request $request, Livraison $livraison): JsonResponse
@@ -162,14 +181,13 @@ class LivraisonController extends Controller
             return;
         }
 
-        if ($role === 'livreur') {
-            if ((string) $livraison->livreur_id === $id) {
-                return;
-            }
+        if ($role === 'marchand' && (string) $livraison->marchand_id === $id) {
+            return;
+        }
 
-            if ($livraison->livreur_id === null && $livraison->statut === 'a_affecter') {
-                return;
-            }
+        // Un livreur ne lit que les courses qui lui sont assignées.
+        if ($role === 'livreur' && $livraison->livreur_id !== null && (string) $livraison->livreur_id === $id) {
+            return;
         }
 
         throw new ConflitMetier(
