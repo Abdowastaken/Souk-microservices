@@ -92,11 +92,6 @@ async function changerMotDePasse(donnees) {
   return data;
 }
 
-async function modifierConsentement(consentement) {
-  const { data } = await clientApi.put('/auth/moi/consentement', { consentement_donnees: consentement });
-  return data.utilisateur;
-}
-
 /** Admin ou responsable (limité à son marché par le serveur). */
 async function listerLivreurs(statut = 'en_attente') {
   const { data } = await clientApi.get('/auth/livreurs', { params: { statut } });
@@ -117,7 +112,6 @@ export const authApi = {
   statistiques,
   modifierProfil,
   changerMotDePasse,
-  modifierConsentement,
   listerLivreurs,
   validerLivreur,
   refuserLivreur,

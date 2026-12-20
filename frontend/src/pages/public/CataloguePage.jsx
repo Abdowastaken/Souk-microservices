@@ -1,5 +1,5 @@
 import { CatalogueStocks } from '../../components/catalogue/CatalogueStocks';
-import { EnTetePublic, PiedDePage } from '../../components/PublicLayout';
+import { EnTetePublic } from '../../components/PublicLayout';
 import { EnTetePage } from '../../components/ui';
 import { TEXTES_PUBLIC } from '../../i18n/textes';
 
@@ -18,7 +18,6 @@ export function CataloguePage() {
         <EnTetePage titre={T.titre} description={T.description} />
         <CatalogueStocks lienProduit={(id) => `/catalogue/${id}`} />
       </main>
-      <PiedDePage />
     </div>
   );
 }
