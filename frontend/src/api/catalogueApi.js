@@ -53,7 +53,40 @@ async function retirerOffre(id) {
   return data.offre;
 }
 
+/**
+ * Catalogue public (sans compte) : produits actifs avec agrégats de prix.
+ * Réponse : { produits, pagination: { page, par_page, total, derniere_page } }.
+ */
+async function produitsPublics(filtres = {}, signal) {
+  const { data } = await clientApi.get('/catalogue/public/produits', {
+    signal,
+    params: {
+      categorie: filtres.categorie || undefined,
+      q: filtres.q || undefined,
+      tri: filtres.tri || undefined,
+      page: filtres.page || undefined,
+      per_page: filtres.par_page || undefined,
+    },
+  });
+  return data;
+}
+
+/** Fiche produit publique et ses offres actives, triées par prix. */
+async function produitPublic(id, signal) {
+  const { data } = await clientApi.get(`/catalogue/public/produits/${id}`, { signal });
+  return data.produit;
+}
+
+/** Statistiques (admin, responsable, fournisseur pour ses offres). */
+async function statistiques(mois) {
+  const { data } = await clientApi.get('/catalogue/statistiques', { params: { mois } });
+  return data;
+}
+
 export const catalogueApi = {
+  produitsPublics,
+  produitPublic,
+  statistiques,
   listerProduits,
   listerOffres,
   mesOffres,

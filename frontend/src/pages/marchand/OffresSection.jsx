@@ -264,7 +264,7 @@ export function OffresSection() {
                     key={niveau.cle}
                     className="inline-flex items-center gap-1.5 rounded-full border border-encre-200 bg-white px-3 py-1.5 text-xs font-semibold text-encre-700"
                   >
-                    <span className="text-terre-500"><Etoiles qualite={niveau.cle} /></span>
+                    <span className="text-agrume-700"><Etoiles qualite={niveau.cle} /></span>
                     {LIBELLES_QUALITE[niveau.cle]} · {niveau.total}
                   </span>
                 ))}
@@ -306,7 +306,7 @@ export function OffresSection() {
                     <section key={niveau.cle} aria-label={`Qualité ${LIBELLES_QUALITE[niveau.cle]}`}>
                       <Reveal className="mb-3 flex items-baseline gap-3 border-b border-encre-200 pb-2">
                         <h3 className="font-display text-xl font-bold text-souk-900">
-                          <span className="mr-2 text-terre-500"><Etoiles qualite={niveau.cle} /></span>
+                          <span className="mr-2 text-agrume-700"><Etoiles qualite={niveau.cle} /></span>
                           {LIBELLES_QUALITE[niveau.cle]}
                         </h3>
                         <p className="text-xs text-encre-500">

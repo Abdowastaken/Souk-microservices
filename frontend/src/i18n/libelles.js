@@ -3,6 +3,36 @@ export const LIBELLES_ROLE = {
   responsable: 'Responsable de marché',
   marchand: 'Marchand',
   fournisseur: 'Fournisseur',
+  client: 'Client',
+  livreur: 'Livreur',
+};
+
+export const LIBELLES_SEXE = {
+  homme: 'Homme',
+  femme: 'Femme',
+};
+
+export const LIBELLES_MODE_RECEPTION = {
+  livraison: 'Livraison à domicile',
+  retrait: 'Retrait au marché',
+};
+
+export const LIBELLES_CANAL_DECOUVERTE = {
+  bouche_a_oreille: 'Bouche-à-oreille',
+  reseaux_sociaux: 'Réseaux sociaux',
+  publicite: 'Publicité',
+  autre: 'Autre',
+};
+
+export const LIBELLES_VEHICULE = {
+  velo: 'Vélo',
+  moto: 'Moto',
+};
+
+export const LIBELLES_CATEGORIE = {
+  legume: 'Légumes',
+  fruit: 'Fruits',
+  autre: 'Autres',
 };
 
 export const LIBELLES_VALIDATION = {
@@ -122,7 +152,7 @@ export function formaterMontant(valeur) {
     return String(valeur);
   }
 
-  return new Intl.NumberFormat('fr-FR', {
+  return new Intl.NumberFormat('fr-MA', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(nombre);
@@ -139,7 +169,7 @@ export function formaterKg(valeur, decimales = 3) {
     return String(valeur);
   }
 
-  return new Intl.NumberFormat('fr-FR', {
+  return new Intl.NumberFormat('fr-MA', {
     minimumFractionDigits: decimales,
     maximumFractionDigits: decimales,
   }).format(nombre);
@@ -156,7 +186,7 @@ export function formaterDate(valeur) {
     return valeur;
   }
 
-  return new Intl.DateTimeFormat('fr-FR', {
+  return new Intl.DateTimeFormat('fr-MA', {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -174,7 +204,7 @@ export function formaterDateHeure(valeur) {
     return valeur;
   }
 
-  return new Intl.DateTimeFormat('fr-FR', {
+  return new Intl.DateTimeFormat('fr-MA', {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -217,4 +247,54 @@ export function totalLignes(lignes) {
       0,
     ) / 100
   );
+}
+
+const FORMAT_ENTIER = new Intl.NumberFormat('fr-MA', { maximumFractionDigits: 0 });
+const FORMAT_DECIMAL = new Intl.NumberFormat('fr-MA', { maximumFractionDigits: 2 });
+const FORMAT_COMPACT = new Intl.NumberFormat('fr-MA', { notation: 'compact', maximumFractionDigits: 1 });
+const FORMAT_MOIS = new Intl.DateTimeFormat('fr-MA', { month: 'short', year: '2-digit' });
+const FORMAT_MOIS_LONG = new Intl.DateTimeFormat('fr-MA', { month: 'long', year: 'numeric' });
+
+function enNombre(valeur) {
+  const nombre = Number(valeur);
+
+  return Number.isFinite(nombre) ? nombre : 0;
+}
+
+/** Nombre au format marocain (séparateur de milliers « . », décimales « , »). */
+export function formaterNombre(valeur, decimales) {
+  const nombre = enNombre(valeur);
+
+  if (decimales === undefined) {
+    return Number.isInteger(nombre) ? FORMAT_ENTIER.format(nombre) : FORMAT_DECIMAL.format(nombre);
+  }
+
+  return new Intl.NumberFormat('fr-MA', {
+    minimumFractionDigits: decimales,
+    maximumFractionDigits: decimales,
+  }).format(nombre);
+}
+
+export function formaterCompact(valeur) {
+  return FORMAT_COMPACT.format(enNombre(valeur));
+}
+
+/** Montant en dirhams : « 14.321 DH » ou, avec décimales, « 14.321,50 DH ». */
+export function formaterDH(valeur, decimales = 0) {
+  return `${formaterNombre(valeur, decimales)} DH`;
+}
+
+export function formaterPrixKg(valeur) {
+  return valeur === null || valeur === undefined ? '—' : `${formaterNombre(valeur, 2)} DH/kg`;
+}
+
+/** Libellé de mois renvoyé par les endpoints de statistiques (« 2026-07 » → « juil. 26 »). */
+export function formaterMois(cle, long = false) {
+  const [annee, mois] = String(cle).split('-').map(Number);
+
+  if (!annee || !mois) {
+    return String(cle);
+  }
+
+  return (long ? FORMAT_MOIS_LONG : FORMAT_MOIS).format(new Date(annee, mois - 1, 1));
 }

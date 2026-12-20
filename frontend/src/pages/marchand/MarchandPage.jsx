@@ -1,44 +1,27 @@
-import { Suspense, lazy, useState } from 'react';
-import { Chargement, Onglets } from '../../components/ui';
+import { EnTetePage } from '../../components/ui';
+import { useSection } from '../../hooks/useSection';
+import { TITRES_ESPACE } from '../../i18n/textes';
 import { CaisseSection } from './CaisseSection';
 import { CommandesSection } from './CommandesSection';
-const DashboardSection = lazy(() =>
-  import('./DashboardSection').then((m) => ({ default: m.DashboardSection })),
-);
+import { DashboardSection } from './DashboardSection';
 import { LoyersMarchandSection } from './LoyersSection';
 import { OffresSection } from './OffresSection';
 import { StocksSection } from './StocksSection';
 
-const ONGLETS = [
-  { cle: 'dashboard', libelle: 'Tableau de bord' },
-  { cle: 'offres', libelle: 'Catalogue' },
-  { cle: 'commandes', libelle: 'Commandes' },
-  { cle: 'caisse', libelle: 'Point de vente' },
-  { cle: 'stocks', libelle: 'Stocks' },
-  { cle: 'loyers', libelle: 'Loyers' },
-];
-
 export function MarchandPage() {
-  const [actif, setActif] = useState('dashboard');
+  const section = useSection('marchand');
+  const [titre, description] = TITRES_ESPACE.marchand;
 
   return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="text-3xl font-bold text-souk-900">Espace marchand</h1>
-        <p className="mt-1 text-sm text-encre-600">
-          Commander auprès des fournisseurs, suivre les livraisons, encaisser
-          au détail et piloter le stock de la boutique.
-        </p>
-      </div>
+    <div className="space-y-6">
+      <EnTetePage titre={titre} description={description} />
 
-      <Onglets onglets={ONGLETS} actif={actif} onChange={setActif} />
-
-      {actif === 'dashboard' ? <DashboardSection onOuvrirCatalogue={() => setActif('offres')} /> : null}
-      {actif === 'offres' ? <OffresSection /> : null}
-      {actif === 'commandes' ? <CommandesSection /> : null}
-      {actif === 'caisse' ? <CaisseSection /> : null}
-      {actif === 'stocks' ? <StocksSection /> : null}
-      {actif === 'loyers' ? <LoyersMarchandSection /> : null}
+      {section === 'dashboard' ? <DashboardSection /> : null}
+      {section === 'offres' ? <OffresSection /> : null}
+      {section === 'commandes' ? <CommandesSection /> : null}
+      {section === 'caisse' ? <CaisseSection /> : null}
+      {section === 'stocks' ? <StocksSection /> : null}
+      {section === 'loyers' ? <LoyersMarchandSection /> : null}
     </div>
   );
 }

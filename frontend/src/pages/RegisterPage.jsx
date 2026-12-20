@@ -1,315 +1,310 @@
 import { useState } from 'react';
-import { AuthShell } from '../components/AuthShell';
-import { Link } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
-import { messageErreur } from '../api/client';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Bike, CheckCircle2, Clock3, Store, Truck, UserPlus, UserRound } from 'lucide-react';
+import { authApi } from '../api/authApi';
 import { marcheApi } from '../api/marcheApi';
+import { ROLES_INSCRIPTION } from '../config/acces';
+import { useFormulaireApi } from '../hooks/useFormulaireApi';
 import { useRequete } from '../hooks/useRequete';
-import { Alerte, Champ } from '../components/ui';
-import { classesBoutonPrimaire, classesChamp } from '../styles/ui';
-import { LIBELLES_TYPE_FOURNISSEUR } from '../i18n/libelles';
+import {
+  LIBELLES_CANAL_DECOUVERTE,
+  LIBELLES_MODE_RECEPTION,
+  LIBELLES_ROLE,
+  LIBELLES_SEXE,
+  LIBELLES_TYPE_FOURNISSEUR,
+  LIBELLES_VEHICULE,
+  dateDuJour,
+} from '../i18n/libelles';
+import { TEXTES_AUTH } from '../i18n/textes';
+import { AuthShell } from '../components/AuthShell';
+import { Alerte, Button, Input, Select } from '../components/ui';
+import { classesBoutonPrimaire } from '../styles/ui';
+
+const T = TEXTES_AUTH.inscription;
+const C = T.champs;
+const ICONES_ROLE = { marchand: Store, fournisseur: Truck, client: UserRound, livreur: Bike };
+const options = (libelles) => Object.entries(libelles).map(([valeur, libelle]) => ({ valeur, libelle }));
 
 const INITIAL = {
-  role: 'marchand',
-  nom: '',
-  prenom: '',
-  telephone: '',
-  email: '',
-  ville: '',
-  adresse: '',
-  motDePasse: '',
-  confirmation: '',
+  nom: '', prenom: '', telephone: '', email: '', motDePasse: '', confirmation: '',
+  dateNaissance: '', sexe: '', cin: '', adresse: '', ville: '',
   marcheId: '',
-  typeFournisseur: 'ferme',
-  superficieHa: '',
-  culturesPrincipales: '',
+  typeFournisseur: 'ferme', villeFournisseur: '', adresseFournisseur: '', superficieHa: '', culturesPrincipales: '',
+  quartier: '', profession: '', tailleFoyer: '', modeReception: '', canal: '', consentement: false,
+  vehicule: '', zone: '',
 };
 
-export function RegisterPage() {
-  const { inscription } = useAuth();
-  const [formulaire, setFormulaire] = useState(INITIAL);
-  const [enCours, setEnCours] = useState(false);
-  const [erreur, setErreur] = useState(null);
-  const [inscrit, setInscrit] = useState(false);
-  const marches = useRequete('marches-publics', () =>
-    marcheApi.listerMarchesPublics(),
-  );
+const vide = (valeur) => (typeof valeur === 'string' && valeur.trim() === '' ? undefined : valeur);
 
-  function modifier(champ, valeur) {
-    setFormulaire((precedent) => ({ ...precedent, [champ]: valeur }));
+/** Corps attendu par POST /auth/inscription (InscriptionRequest côté auth-users). */
+function corpsInscription(role, f) {
+  const corps = {
+    role,
+    nom: f.nom.trim(),
+    prenom: vide(f.prenom),
+    telephone: f.telephone.trim(),
+    email: vide(f.email),
+    adresse: vide(f.adresse),
+    ville: vide(f.ville),
+    mot_de_passe: f.motDePasse,
+    mot_de_passe_confirmation: f.confirmation,
+  };
+
+  if (role === 'marchand' || role === 'livreur') {
+    corps.marche_id = f.marcheId ? Number(f.marcheId) : undefined;
   }
+  if (role === 'fournisseur') {
+    corps.fournisseur = {
+      type: f.typeFournisseur,
+      ville: f.villeFournisseur.trim(),
+      adresse: vide(f.adresseFournisseur),
+      superficie_ha: vide(f.superficieHa),
+      cultures_principales: vide(f.culturesPrincipales),
+    };
+  }
+  if (role === 'client') {
+    Object.assign(corps, { date_naissance: vide(f.dateNaissance), sexe: vide(f.sexe), cin: vide(f.cin) });
+    corps.client = {
+      quartier: f.quartier.trim(),
+      profession: vide(f.profession),
+      taille_foyer: f.tailleFoyer === '' ? undefined : Number(f.tailleFoyer),
+      mode_reception_prefere: vide(f.modeReception),
+      canal_decouverte: vide(f.canal),
+      consentement_donnees: f.consentement,
+    };
+  }
+  if (role === 'livreur') {
+    corps.livreur = { type_vehicule: vide(f.vehicule), zone_livraison: vide(f.zone) };
+  }
+
+  return corps;
+}
+
+function Bloc({ titre, aide, children }) {
+  return (
+    <fieldset className="space-y-4 border-t border-encre-100 pt-5 first:border-t-0 first:pt-0">
+      <legend className="font-display text-lg font-semibold text-encre-900">{titre}</legend>
+      {aide ? <p className="-mt-2 text-sm text-encre-600">{aide}</p> : null}
+      {children}
+    </fieldset>
+  );
+}
+
+export function RegisterPage() {
+  const [parametres] = useSearchParams();
+  const roleInitial = ROLES_INSCRIPTION.includes(parametres.get('role')) ? parametres.get('role') : 'marchand';
+  const [role, setRole] = useState(roleInitial);
+  const [f, setF] = useState(INITIAL);
+  const [erreurLocale, setErreurLocale] = useState(null);
+  const [inscrit, setInscrit] = useState(null);
+  const envoi = useFormulaireApi(authApi.inscription);
+  const marches = useRequete('marches-publics', () => marcheApi.listerMarchesPublics());
+  const e = envoi.erreurs;
+
+  const champ = (cle) => ({
+    value: f[cle],
+    onChange: (evenement) => setF((precedent) => ({ ...precedent, [cle]: evenement.target.value })),
+  });
 
   async function soumettre(evenement) {
     evenement.preventDefault();
-    setErreur(null);
+    setErreurLocale(null);
 
-    if (formulaire.motDePasse !== formulaire.confirmation) {
-      setErreur('La confirmation du mot de passe ne correspond pas.');
+    if (f.motDePasse !== f.confirmation) {
+      setErreurLocale(T.confirmationDifferente);
       return;
     }
 
-    if (formulaire.role === 'marchand' && !formulaire.marcheId) {
-      setErreur('Choisissez le marché de rattachement.');
-      return;
-    }
-
-    setEnCours(true);
-
-    try {
-      const donnees = {
-        nom: formulaire.nom,
-        prenom: formulaire.prenom || undefined,
-        telephone: formulaire.telephone,
-        email: formulaire.email || undefined,
-        ville: formulaire.ville || undefined,
-        adresse: formulaire.adresse || undefined,
-        mot_de_passe: formulaire.motDePasse,
-        mot_de_passe_confirmation: formulaire.confirmation,
-        role: formulaire.role,
-      };
-
-      if (formulaire.role === 'marchand') {
-        donnees.marche_id = formulaire.marcheId;
-      } else {
-        donnees.fournisseur = {
-          type: formulaire.typeFournisseur,
-          ville: formulaire.ville,
-          adresse: formulaire.adresse || undefined,
-          superficie_ha: formulaire.superficieHa || undefined,
-          cultures_principales: formulaire.culturesPrincipales || undefined,
-        };
-      }
-
-      await inscription(donnees);
-      setInscrit(true);
-    } catch (erreurInscription) {
-      setErreur(messageErreur(erreurInscription));
-    } finally {
-      setEnCours(false);
+    if (await envoi.executer(corpsInscription(role, f))) {
+      setInscrit(role);
+      window.scrollTo({ top: 0 });
     }
   }
 
   if (inscrit) {
+    const enAttente = inscrit === 'livreur' || inscrit === 'fournisseur';
+    const Icone = enAttente ? Clock3 : CheckCircle2;
+
     return (
       <AuthShell>
-        <div className="rounded-xl border border-encre-200/80 bg-white p-6 shadow-carte">
-          <h1 className="text-2xl font-bold text-souk-900">
-            Compte créé
-          </h1>
-          <p className="mt-2 text-sm text-encre-600">
-            {formulaire.role === 'fournisseur'
-              ? 'Votre dossier fournisseur a été transmis. Il doit être validé par un administrateur avant de publier des offres.'
-              : 'Votre compte marchand est actif. Vous pouvez vous connecter.'}
-          </p>
-          <Link
-            to="/login"
-            className={`mt-5 w-full ${classesBoutonPrimaire}`}
-          >
-            Aller à la connexion
-          </Link>
+        <div className="rounded-2xl border border-encre-200/70 bg-white p-6 shadow-carte sm:p-8" role="status">
+          <span className={`flex h-12 w-12 items-center justify-center rounded-2xl ${enAttente ? 'bg-safran-50 text-safran-800' : 'bg-souk-50 text-souk-700'}`}>
+            <Icone aria-hidden="true" className="h-6 w-6" />
+          </span>
+          <h1 className="mt-4 font-display text-2xl font-semibold">{enAttente ? T.succes.attente : T.succes.titre}</h1>
+          <p className="mt-2 text-encre-700">{T.succes[inscrit]}</p>
+          <Link to="/login" className={`mt-6 w-full ${classesBoutonPrimaire}`}>{T.succes.connexion}</Link>
         </div>
       </AuthShell>
     );
   }
 
+  const listeMarches = (marches.donnees ?? []).map((m) => ({ valeur: String(m.id), libelle: m.ville ? `${m.nom} · ${m.ville}` : m.nom }));
+  const champMarche = (
+    <Select
+      libelle={C.marche}
+      required
+      placeholder={marches.chargement ? T.chargementMarches : T.choisir}
+      options={listeMarches}
+      disabled={marches.chargement}
+      erreur={e.marche_id ?? (!marches.chargement && !listeMarches.length ? T.aucunMarche : marches.erreur)}
+      {...champ('marcheId')}
+    />
+  );
+  const estClient = role === 'client';
+  const messageGlobal = erreurLocale ?? (envoi.erreur ? (Object.keys(e).length ? `${envoi.erreur} ${T.corriger}` : envoi.erreur) : null);
+
   return (
     <AuthShell large>
+      <h1 className="font-display text-3xl font-semibold sm:text-4xl">{T.titre}</h1>
+      <p className="mt-1.5 text-encre-600">{T.description}</p>
+
       <form
         onSubmit={(evenement) => void soumettre(evenement)}
-        className="space-y-4 rounded-xl border border-encre-200/80 bg-white p-6 shadow-carte"
+        noValidate
+        className="mt-6 space-y-6 rounded-2xl border border-encre-200/70 bg-white p-5 shadow-carte sm:p-8"
       >
-        <div>
-          <h1 className="text-2xl font-bold text-souk-900">
-            Créer un compte
-          </h1>
-          <p className="mt-1 text-sm text-encre-600">
-            Marchands et fournisseurs. Les comptes responsables sont créés par
-            un administrateur.
-          </p>
-        </div>
+        {messageGlobal ? <Alerte>{messageGlobal}</Alerte> : null}
 
-        {erreur ? <Alerte>{erreur}</Alerte> : null}
+        <fieldset>
+          <legend className="mb-3 text-sm font-medium text-encre-700">{T.role}</legend>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {ROLES_INSCRIPTION.map((cle) => {
+              const Icone = ICONES_ROLE[cle];
+              const actif = role === cle;
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Champ libelle="Type de compte">
-            <select
-              value={formulaire.role}
-              onChange={(evenement) =>
-                modifier('role', evenement.target.value)
-              }
-              className={classesChamp}
-            >
-              <option value="marchand">Marchand</option>
-              <option value="fournisseur">Fournisseur</option>
-            </select>
-          </Champ>
+              return (
+                <label
+                  key={cle}
+                  className={`relative flex cursor-pointer flex-col gap-1 rounded-xl border p-3 transition focus-within:ring-4 focus-within:ring-souk-100 ${
+                    actif ? 'border-souk-600 bg-souk-50 shadow-sm' : 'border-encre-200 hover:border-encre-300 hover:bg-encre-50'
+                  }`}
+                >
+                  <input type="radio" name="role" value={cle} checked={actif} onChange={() => setRole(cle)} className="sr-only" />
+                  <Icone aria-hidden="true" className={`h-5 w-5 ${actif ? 'text-souk-700' : 'text-encre-500'}`} />
+                  <span className="text-sm font-semibold text-encre-900">{LIBELLES_ROLE[cle]}</span>
+                  <span className="text-xs leading-snug text-encre-600">{T.roles[cle]}</span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
 
-          <Champ libelle="Téléphone">
-            <input
-              required
-              value={formulaire.telephone}
-              onChange={(evenement) => modifier('telephone', evenement.target.value)}
-              className={classesChamp}
-            />
-          </Champ>
+        <Bloc titre={T.compte}>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input libelle={C.nom} required autoComplete="family-name" erreur={e.nom} {...champ('nom')} />
+            <Input libelle={C.prenom} required={estClient} autoComplete="given-name" erreur={e.prenom} {...champ('prenom')} />
+            <Input libelle={C.telephone} required type="tel" autoComplete="tel" erreur={e.telephone} {...champ('telephone')} />
+            <Input libelle={C.email} type="email" autoComplete="email" aide={T.emailAide} erreur={e.email} {...champ('email')} />
+            <Input libelle={C.motDePasse} required type="password" minLength={8} autoComplete="new-password" aide={T.motDePasseAide} erreur={e.mot_de_passe} {...champ('motDePasse')} />
+            <Input libelle={C.confirmation} required type="password" minLength={8} autoComplete="new-password" {...champ('confirmation')} />
+          </div>
+        </Bloc>
 
-          <Champ libelle="Nom">
-            <input
-              required
-              value={formulaire.nom}
-              onChange={(evenement) => modifier('nom', evenement.target.value)}
-              className={classesChamp}
-            />
-          </Champ>
-
-          <Champ libelle="Prénom">
-            <input
-              value={formulaire.prenom}
-              onChange={(evenement) => modifier('prenom', evenement.target.value)}
-              className={classesChamp}
-            />
-          </Champ>
-
-          <Champ libelle="Email">
-            <input
-              type="email"
-              value={formulaire.email}
-              onChange={(evenement) => modifier('email', evenement.target.value)}
-              className={classesChamp}
-            />
-          </Champ>
-
-          <Champ libelle="Ville">
-            <input
-              required={formulaire.role === 'fournisseur'}
-              value={formulaire.ville}
-              onChange={(evenement) => modifier('ville', evenement.target.value)}
-              className={classesChamp}
-            />
-          </Champ>
-
-          <Champ libelle="Adresse">
-            <input
-              value={formulaire.adresse}
-              onChange={(evenement) => modifier('adresse', evenement.target.value)}
-              className={classesChamp}
-            />
-          </Champ>
-
-          {formulaire.role === 'marchand' ? (
-            <Champ
-              libelle="Marché"
-              aide={
-                marches.erreur
-                  ? `Liste des marchés indisponible : ${marches.erreur}`
-                  : 'Le marché où se trouve votre boutique.'
-              }
-            >
-              <select
-                required
-                value={formulaire.marcheId}
-                onChange={(evenement) => modifier('marcheId', evenement.target.value)}
-                disabled={marches.chargement || !!marches.erreur}
-                className={classesChamp}
-              >
-                <option value="" disabled>
-                  {marches.chargement ? 'Chargement…' : 'Choisir un marché'}
-                </option>
-                {(marches.donnees ?? []).map((marche) => (
-                  <option key={marche.id} value={marche.id}>
-                    {marche.nom} — {marche.ville}
-                  </option>
-                ))}
-              </select>
-            </Champ>
-          ) : (
-            <Champ libelle="Type de fournisseur">
-              <select
-                value={formulaire.typeFournisseur}
-                onChange={(evenement) =>
-                  modifier('typeFournisseur', evenement.target.value)
-                }
-                className={classesChamp}
-              >
-                {Object.entries(LIBELLES_TYPE_FOURNISSEUR).map(([valeur, libelle]) => (
-                  <option key={valeur} value={valeur}>
-                    {libelle}
-                  </option>
-                ))}
-              </select>
-            </Champ>
-          )}
-
-          {formulaire.role === 'fournisseur' ? (
-            <>
-              <Champ libelle="Superficie (ha)">
-                <input
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  value={formulaire.superficieHa}
-                  onChange={(evenement) => modifier('superficieHa', evenement.target.value)}
-                  className={classesChamp}
-                />
-              </Champ>
-              <Champ libelle="Cultures principales">
-                <input
-                  value={formulaire.culturesPrincipales}
-                  onChange={(evenement) =>
-                    modifier('culturesPrincipales', evenement.target.value)
-                  }
-                  className={classesChamp}
-                  placeholder="Tomate, courgette…"
-                />
-              </Champ>
-            </>
-          ) : null}
-
-          <Champ libelle="Mot de passe">
-            <input
-              type="password"
-              required
-              minLength={8}
-              value={formulaire.motDePasse}
-              onChange={(evenement) => modifier('motDePasse', evenement.target.value)}
-              className={classesChamp}
-            />
-          </Champ>
-
-          <Champ libelle="Confirmation du mot de passe">
-            <input
-              type="password"
-              required
-              minLength={8}
-              value={formulaire.confirmation}
-              onChange={(evenement) => modifier('confirmation', evenement.target.value)}
-              className={classesChamp}
-            />
-          </Champ>
-        </div>
-
-        {formulaire.role === 'fournisseur' ? (
-          <p className="text-xs text-encre-500">
-            Un compte fournisseur est créé « en attente » : un administrateur
-            doit valider le dossier avant la publication des offres.
-          </p>
+        {estClient ? (
+          <>
+            <Bloc titre={T.personnel} aide={T.personnelAide}>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Input libelle={C.dateNaissance} required type="date" max={dateDuJour()} erreur={e.date_naissance} {...champ('dateNaissance')} />
+                <Select libelle={C.sexe} required placeholder={T.choisir} options={options(LIBELLES_SEXE)} erreur={e.sexe} {...champ('sexe')} />
+                <Input libelle={C.cin} required maxLength={20} autoComplete="off" aide={T.cinAide} erreur={e.cin} {...champ('cin')} />
+                <Input libelle={C.ville} required autoComplete="address-level2" erreur={e.ville} {...champ('ville')} />
+                <div className="sm:col-span-2">
+                  <Input libelle={C.adresse} required autoComplete="street-address" erreur={e.adresse} {...champ('adresse')} />
+                </div>
+                <Input libelle={C.quartier} required erreur={e['client.quartier']} {...champ('quartier')} />
+                <Input libelle={C.profession} erreur={e['client.profession']} {...champ('profession')} />
+              </div>
+            </Bloc>
+            <Bloc titre={T.profilClient}>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Input libelle={C.tailleFoyer} type="number" min={1} max={30} erreur={e['client.taille_foyer']} {...champ('tailleFoyer')} />
+                <Select libelle={C.modeReception} required placeholder={T.choisir} options={options(LIBELLES_MODE_RECEPTION)} erreur={e['client.mode_reception_prefere']} {...champ('modeReception')} />
+                <div className="sm:col-span-2">
+                  <Select libelle={C.canal} required placeholder={T.choisir} options={options(LIBELLES_CANAL_DECOUVERTE)} erreur={e['client.canal_decouverte']} {...champ('canal')} />
+                </div>
+              </div>
+              <div className={`rounded-xl border p-4 ${e['client.consentement_donnees'] ? 'border-tomate-200 bg-tomate-50' : 'border-encre-200 bg-creme'}`}>
+                <label className="flex cursor-pointer items-start gap-3">
+                  <input
+                    type="checkbox"
+                    required
+                    checked={f.consentement}
+                    onChange={(ev) => setF((p) => ({ ...p, consentement: ev.target.checked }))}
+                    aria-invalid={e['client.consentement_donnees'] ? true : undefined}
+                    aria-describedby="aide-consentement"
+                    className="mt-0.5 h-5 w-5 shrink-0 rounded border-encre-300 accent-souk-600"
+                  />
+                  <span className="text-sm text-encre-800">
+                    {T.consentement} <span className="text-tomate-600">*</span>
+                  </span>
+                </label>
+                <p id="aide-consentement" className={`mt-2 pl-8 text-xs ${e['client.consentement_donnees'] ? 'font-medium text-tomate-700' : 'text-encre-500'}`}>
+                  {e['client.consentement_donnees'] ?? T.consentementAide}
+                </p>
+              </div>
+            </Bloc>
+          </>
         ) : null}
 
-        <button
-          type="submit"
-          disabled={enCours}
-          className={`w-full ${classesBoutonPrimaire}`}
-        >
-          {enCours ? 'Envoi…' : 'Créer mon compte'}
-        </button>
+        {role === 'marchand' ? (
+          <Bloc titre={T.rattachement}>
+            {champMarche}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Input libelle={C.ville} autoComplete="address-level2" erreur={e.ville} {...champ('ville')} />
+              <Input libelle={C.adresse} autoComplete="street-address" erreur={e.adresse} {...champ('adresse')} />
+            </div>
+          </Bloc>
+        ) : null}
 
+        {role === 'fournisseur' ? (
+          <Bloc titre={T.exploitation}>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Select libelle={C.typeFournisseur} required options={options(LIBELLES_TYPE_FOURNISSEUR)} erreur={e['fournisseur.type']} {...champ('typeFournisseur')} />
+              <Input libelle={C.villeFournisseur} required erreur={e['fournisseur.ville']} {...champ('villeFournisseur')} />
+              <Input libelle={C.adresseFournisseur} erreur={e['fournisseur.adresse']} {...champ('adresseFournisseur')} />
+              <Input libelle={C.superficie} type="number" min={0} step="0.01" erreur={e['fournisseur.superficie_ha']} {...champ('superficieHa')} />
+              <div className="sm:col-span-2">
+                <Input libelle={C.cultures} maxLength={255} erreur={e['fournisseur.cultures_principales']} {...champ('culturesPrincipales')} />
+              </div>
+            </div>
+          </Bloc>
+        ) : null}
+
+        {role === 'livreur' ? (
+          <Bloc titre={T.livraison}>
+            {champMarche}
+            <fieldset>
+              <legend className="text-sm font-medium text-encre-700">
+                {C.vehicule} <span className="text-tomate-600">*</span>
+              </legend>
+              <div className="mt-2 grid grid-cols-2 gap-3">
+                {Object.entries(LIBELLES_VEHICULE).map(([cle, libelle]) => (
+                  <label
+                    key={cle}
+                    className={`flex cursor-pointer items-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold transition focus-within:ring-4 focus-within:ring-souk-100 ${
+                      f.vehicule === cle ? 'border-souk-600 bg-souk-50 text-souk-800' : 'border-encre-200 text-encre-700 hover:bg-encre-50'
+                    }`}
+                  >
+                    <input type="radio" name="vehicule" value={cle} checked={f.vehicule === cle} onChange={champ('vehicule').onChange} className="accent-souk-600" />
+                    {libelle}
+                  </label>
+                ))}
+              </div>
+              {e['livreur.type_vehicule'] ? <p className="mt-1.5 text-xs font-medium text-tomate-700">{e['livreur.type_vehicule']}</p> : null}
+            </fieldset>
+            <Input libelle={C.zone} maxLength={150} aide={T.zoneAide} erreur={e['livreur.zone_livraison']} {...champ('zone')} />
+            <Alerte ton="alerte">{T.succes.livreur}</Alerte>
+          </Bloc>
+        ) : null}
+
+        <Button type="submit" icone={UserPlus} enCours={envoi.enCours} className="w-full py-3">
+          {envoi.enCours ? T.enCours : T.bouton}
+        </Button>
         <p className="text-center text-sm text-encre-600">
-          Déjà inscrit ?{' '}
-          <Link to="/login" className="font-medium text-souk-700 hover:underline">
-            Se connecter
-          </Link>
+          {T.dejaInscrit}{' '}
+          <Link to="/login" className="font-semibold text-souk-700 hover:underline">{T.seConnecter}</Link>
         </p>
-
       </form>
     </AuthShell>
   );

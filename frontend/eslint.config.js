@@ -23,8 +23,12 @@ export default [
       ...js.configs.recommended.rules,
       ...reactHooks.configs.recommended.rules,
       // Sans parser TypeScript, ESLint ne voit pas les composants utilisés en JSX :
-      // on ignore donc les identifiants en majuscule (règle du template Vite JS).
-      'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
+      // on ignore donc les identifiants en majuscule (règle du template Vite JS),
+      // y compris quand le composant arrive par un argument (`{ icone: Icone }`).
+      'no-unused-vars': [
+        'error',
+        { varsIgnorePattern: '^[A-Z_]', argsIgnorePattern: '^[A-Z_]', destructuredArrayIgnorePattern: '^[A-Z_]' },
+      ],
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
     },
   },
@@ -42,7 +46,7 @@ export default [
     rules: {
       'react-refresh/only-export-components': [
         'warn',
-        { allowConstantExport: true, allowExportNames: ['useAuth'] },
+        { allowConstantExport: true, allowExportNames: ['useAuth', 'useToast'] },
       ],
     },
   },

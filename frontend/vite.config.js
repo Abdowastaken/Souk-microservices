@@ -6,8 +6,27 @@ import tailwindcss from '@tailwindcss/vite';
 // En dev direct sur :5173, Vite relaie /api vers la gateway.
 const cibleApi = process.env.VITE_PROXY_TARGET ?? 'http://localhost:8080';
 
+/** Bibliothèques chargées seulement avec les tableaux de bord (recharts et ses dépendances). */
+const DEPENDANCES_GRAPHIQUES = /node_modules\/(recharts|d3-[a-z-]+|victory-vendor|internmap|decimal\.js-light|es-toolkit|@reduxjs|redux|redux-thunk|immer|reselect|eventemitter3|tiny-invariant|use-sync-external-store)\//;
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (DEPENDANCES_GRAPHIQUES.test(id.replaceAll('\\', '/'))) {
+            return 'graphiques';
+          }
+          if (/node_modules\/(react|react-dom|react-router|react-router-dom|scheduler)\//.test(id.replaceAll('\\', '/'))) {
+            return 'react';
+          }
+
+          return undefined;
+        },
+      },
+    },
+  },
   server: {
     host: '0.0.0.0',
     port: 5173,

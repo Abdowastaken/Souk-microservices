@@ -3,16 +3,16 @@
 export function Tomate({ className, style }) {
   return (
     <svg viewBox="0 0 120 120" className={className} style={style} aria-hidden="true">
-      <ellipse cx="60" cy="68" rx="50" ry="45" fill="#e63b2e" />
+      <ellipse cx="60" cy="68" rx="50" ry="45" style={{ fill: 'var(--color-tomate-500)' }} />
       <ellipse cx="60" cy="68" rx="50" ry="45" fill="url(#tg)" />
       <defs>
         <radialGradient id="tg" cx="35%" cy="30%" r="70%">
-          <stop offset="0" stopColor="#ff8a73" stopOpacity=".75" />
-          <stop offset="1" stopColor="#b01f17" stopOpacity=".35" />
+          <stop offset="0" stopOpacity=".75" style={{ stopColor: 'var(--color-tomate-200)' }} />
+          <stop offset="1" stopOpacity=".35" style={{ stopColor: 'var(--color-tomate-700)' }} />
         </radialGradient>
       </defs>
-      <path d="M60 28 L48 14 L60 20 L72 12 L66 28 L84 24 L68 36 L60 32 L52 36 L36 24 Z" fill="#487d26" />
-      <ellipse cx="40" cy="52" rx="9" ry="5" fill="#fff" opacity=".35" transform="rotate(-30 40 52)" />
+      <path d="M60 28 L48 14 L60 20 L72 12 L66 28 L84 24 L68 36 L60 32 L52 36 L36 24 Z" style={{ fill: 'var(--color-souk-600)' }} />
+      <ellipse cx="40" cy="52" rx="9" ry="5" opacity=".35" transform="rotate(-30 40 52)" style={{ fill: 'white' }} />
     </svg>
   );
 }
@@ -20,11 +20,11 @@ export function Tomate({ className, style }) {
 export function Poivron({ className, style }) {
   return (
     <svg viewBox="0 0 120 130" className={className} style={style} aria-hidden="true">
-      <path d="M28 40c-10 30-4 70 14 82 10 6 26 6 36 0 18-12 24-52 14-82-8-14-22-12-32-6-10-6-24-8-32 6z" fill="#f2711a" />
-      <path d="M44 38c-6 26-2 58 8 78M76 38c6 26 2 58-8 78" stroke="#d9540f" strokeWidth="3" fill="none" strokeLinecap="round" opacity=".55" />
-      <path d="M58 34c0-12 2-22 8-28" stroke="#487d26" strokeWidth="9" strokeLinecap="round" fill="none" />
-      <path d="M44 38c8-8 24-8 32 0" stroke="#386221" strokeWidth="6" strokeLinecap="round" fill="none" />
-      <ellipse cx="42" cy="62" rx="5" ry="14" fill="#fff" opacity=".3" />
+      <path d="M28 40c-10 30-4 70 14 82 10 6 26 6 36 0 18-12 24-52 14-82-8-14-22-12-32-6-10-6-24-8-32 6z" style={{ fill: 'var(--color-agrume-600)' }} />
+      <path d="M44 38c-6 26-2 58 8 78M76 38c6 26 2 58-8 78" strokeWidth="3" fill="none" strokeLinecap="round" opacity=".55" style={{ stroke: 'var(--color-agrume-700)' }} />
+      <path d="M58 34c0-12 2-22 8-28" strokeWidth="9" strokeLinecap="round" fill="none" style={{ stroke: 'var(--color-souk-600)' }} />
+      <path d="M44 38c8-8 24-8 32 0" strokeWidth="6" strokeLinecap="round" fill="none" style={{ stroke: 'var(--color-souk-700)' }} />
+      <ellipse cx="42" cy="62" rx="5" ry="14" opacity=".3" style={{ fill: 'white' }} />
     </svg>
   );
 }
@@ -32,15 +32,15 @@ export function Poivron({ className, style }) {
 export function Orange({ className, style }) {
   return (
     <svg viewBox="0 0 100 100" className={className} style={style} aria-hidden="true">
-      <circle cx="50" cy="54" r="40" fill="#ff9a1f" />
+      <circle cx="50" cy="54" r="40" style={{ fill: 'var(--color-agrume-500)' }} />
       <circle cx="50" cy="54" r="40" fill="url(#og)" />
       <defs>
         <radialGradient id="og" cx="35%" cy="30%" r="75%">
-          <stop offset="0" stopColor="#ffd27a" stopOpacity=".8" />
-          <stop offset="1" stopColor="#d9540f" stopOpacity=".3" />
+          <stop offset="0" stopOpacity=".8" style={{ stopColor: 'var(--color-safran-200)' }} />
+          <stop offset="1" stopOpacity=".3" style={{ stopColor: 'var(--color-agrume-700)' }} />
         </radialGradient>
       </defs>
-      <path d="M50 16c6-8 16-8 22-4-4 8-14 10-22 4z" fill="#487d26" />
+      <path d="M50 16c6-8 16-8 22-4-4 8-14 10-22 4z" style={{ fill: 'var(--color-souk-600)' }} />
     </svg>
   );
 }
@@ -48,12 +48,12 @@ export function Orange({ className, style }) {
 export function Brocoli({ className, style }) {
   return (
     <svg viewBox="0 0 120 120" className={className} style={style} aria-hidden="true">
-      <path d="M52 70h16l6 42H46z" fill="#9fcc6a" />
-      <g fill="#3f7d2a">
+      <path d="M52 70h16l6 42H46z" style={{ fill: 'var(--color-souk-300)' }} />
+      <g style={{ fill: 'var(--color-souk-600)' }}>
         <circle cx="34" cy="52" r="22" /><circle cx="60" cy="36" r="26" /><circle cx="86" cy="52" r="22" />
         <circle cx="60" cy="62" r="22" />
       </g>
-      <g fill="#5f9a33"><circle cx="40" cy="44" r="10" /><circle cx="66" cy="28" r="11" /><circle cx="84" cy="46" r="9" /></g>
+      <g style={{ fill: 'var(--color-souk-500)' }}><circle cx="40" cy="44" r="10" /><circle cx="66" cy="28" r="11" /><circle cx="84" cy="46" r="9" /></g>
     </svg>
   );
 }
@@ -61,9 +61,9 @@ export function Brocoli({ className, style }) {
 export function Carotte({ className, style }) {
   return (
     <svg viewBox="0 0 60 140" className={className} style={style} aria-hidden="true">
-      <path d="M12 40c0-8 36-8 36 0 0 30-14 84-18 96C26 124 12 70 12 40z" fill="#ff8f3a" />
-      <path d="M20 60h12M22 84h10M24 106h6" stroke="#d9540f" strokeWidth="2.5" strokeLinecap="round" />
-      <path d="M30 36C22 20 14 12 10 4M30 36c0-14 2-26 6-34M30 36c8-12 16-18 22-22" stroke="#487d26" strokeWidth="5" strokeLinecap="round" fill="none" />
+      <path d="M12 40c0-8 36-8 36 0 0 30-14 84-18 96C26 124 12 70 12 40z" style={{ fill: 'var(--color-agrume-400)' }} />
+      <path d="M20 60h12M22 84h10M24 106h6" strokeWidth="2.5" strokeLinecap="round" style={{ stroke: 'var(--color-agrume-700)' }} />
+      <path d="M30 36C22 20 14 12 10 4M30 36c0-14 2-26 6-34M30 36c8-12 16-18 22-22" strokeWidth="5" strokeLinecap="round" fill="none" style={{ stroke: 'var(--color-souk-600)' }} />
     </svg>
   );
 }
@@ -71,8 +71,8 @@ export function Carotte({ className, style }) {
 export function Feuille({ className, style }) {
   return (
     <svg viewBox="0 0 80 80" className={className} style={style} aria-hidden="true">
-      <path d="M8 72C6 30 34 6 72 8c2 38-22 66-64 64z" fill="#5f9a33" />
-      <path d="M8 72C26 52 44 34 66 14" stroke="#c9e1a9" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+      <path d="M8 72C6 30 34 6 72 8c2 38-22 66-64 64z" style={{ fill: 'var(--color-souk-500)' }} />
+      <path d="M8 72C26 52 44 34 66 14" strokeWidth="2.5" fill="none" strokeLinecap="round" style={{ stroke: 'var(--color-souk-200)' }} />
     </svg>
   );
 }
@@ -80,9 +80,9 @@ export function Feuille({ className, style }) {
 export function Citron({ className, style }) {
   return (
     <svg viewBox="0 0 120 80" className={className} style={style} aria-hidden="true">
-      <path d="M6 42C16 14 46 6 70 8c20 2 40 14 46 34-6 20-26 30-46 30C46 74 16 70 6 42z" fill="#f4d23a" />
-      <path d="M6 42H0M116 42h4" stroke="#e0b81f" strokeWidth="6" strokeLinecap="round" />
-      <ellipse cx="50" cy="28" rx="18" ry="6" fill="#fff" opacity=".35" />
+      <path d="M6 42C16 14 46 6 70 8c20 2 40 14 46 34-6 20-26 30-46 30C46 74 16 70 6 42z" style={{ fill: 'var(--color-safran-200)' }} />
+      <path d="M6 42H0M116 42h4" strokeWidth="6" strokeLinecap="round" style={{ stroke: 'var(--color-safran-500)' }} />
+      <ellipse cx="50" cy="28" rx="18" ry="6" opacity=".35" style={{ fill: 'white' }} />
     </svg>
   );
 }

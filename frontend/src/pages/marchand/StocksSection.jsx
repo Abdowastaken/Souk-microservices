@@ -142,7 +142,7 @@ export function StocksSection() {
                 {stocks.map((stock) => (
                   <tr
                     key={stock.id}
-                    className={stock.sous_seuil ? 'bg-amber-50' : undefined}
+                    className={stock.sous_seuil ? 'bg-safran-50' : undefined}
                   >
                     <td className={classesTd}>
                       <span className="font-medium text-encre-900">
