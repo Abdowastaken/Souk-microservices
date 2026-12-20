@@ -98,7 +98,8 @@ pipeline {
                             sh "docker build -f docker/php/Dockerfile -t ${env.REGISTRY}/souk/${service}:${env.IMAGE_TAG} services/${service}"
                         }
 
-                        sh "docker build -t ${env.REGISTRY}/souk/frontend:${env.IMAGE_TAG} frontend"
+                        // Clé publique Reverb (identique à REVERB_APP_KEY de infra/k8s/config.yaml).
+                        sh "docker build --build-arg VITE_REVERB_APP_KEY=souk-local-cle -t ${env.REGISTRY}/souk/frontend:${env.IMAGE_TAG} frontend"
                         sh "docker build -f infra/liquibase/Dockerfile -t ${env.REGISTRY}/souk/liquibase:${env.IMAGE_TAG} ."
 
                         for (service in env.SERVICES.split(' ')) {

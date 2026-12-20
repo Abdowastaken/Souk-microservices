@@ -9,6 +9,9 @@ import { ICONE_CATALOGUE, sectionActive, sectionsDuRole } from '../config/naviga
 import { LIBELLES_ROLE } from '../i18n/libelles';
 import { TEXTES_LAYOUT, TITRES_ESPACE } from '../i18n/textes';
 import { Logo } from './Logo';
+import { AlertesTempsReel } from './notifications/AlertesTempsReel';
+import { CentreNotifications } from './notifications/CentreNotifications';
+import { useTempsReel } from '../realtime/TempsReelContext';
 
 function initialesDe(utilisateur) {
   const nom = [utilisateur.prenom, utilisateur.nom].filter(Boolean).join(' ') || 'Souk';
@@ -123,6 +126,7 @@ export function AppLayout() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [tiroirOuvert, setTiroirOuvert] = useState(false);
+  const { actif: tempsReel } = useTempsReel();
 
   useEffect(() => {
     if (!tiroirOuvert) {
@@ -208,7 +212,8 @@ export function AppLayout() {
             </ol>
           </nav>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
+            {tempsReel ? <CentreNotifications /> : null}
             <div className="hidden text-right leading-tight sm:block">
               <p className="text-sm font-semibold text-encre-900">{nomComplet}</p>
               <p className="text-xs text-encre-600">{LIBELLES_ROLE[role]}</p>
@@ -238,6 +243,8 @@ export function AppLayout() {
       <main id="contenu" tabIndex={-1} className="mx-auto w-full max-w-7xl px-4 py-6 outline-none sm:px-6 sm:py-8 lg:px-8">
         <Outlet />
       </main>
+
+      {tempsReel ? <AlertesTempsReel /> : null}
     </div>
   );
 }

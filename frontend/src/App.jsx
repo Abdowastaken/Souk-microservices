@@ -7,6 +7,7 @@ import { ROLES_AVEC_ESPACE } from './config/acces';
 import { AuthProvider } from './context/AuthContext';
 import { PanierProvider } from './context/PanierContext';
 import { ToastProvider } from './context/ToastContext';
+import { TempsReelProvider } from './realtime/TempsReelContext';
 import { LandingPage } from './pages/public/LandingPage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
@@ -41,6 +42,8 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <ToastProvider>
+          {/* Notifications temps réel (client, livreur, marchand) : un seul canal privé. */}
+          <TempsReelProvider>
           {/* Panier du client (repris de b70cf22) : chargé seulement pour le rôle client. */}
           <PanierProvider>
             <Suspense
@@ -74,6 +77,7 @@ export default function App() {
               </Routes>
             </Suspense>
           </PanierProvider>
+          </TempsReelProvider>
         </ToastProvider>
       </AuthProvider>
     </BrowserRouter>

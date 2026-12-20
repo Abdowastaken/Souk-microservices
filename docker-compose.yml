@@ -632,6 +632,13 @@ services:
       # Dans le conteneur, localhost désigne le conteneur lui-même : le proxy
       # /api de Vite (accès direct sur :5173) doit viser la gateway du réseau.
       VITE_PROXY_TARGET: http://gateway
+      # Temps réel : clé publique Reverb (pas un secret), WebSocket sous /ws
+      # sur la gateway ; hôte, port et schéma vides = ceux de la page.
+      VITE_REVERB_APP_KEY: ${REVERB_APP_KEY}
+      VITE_REVERB_PATH: /ws
+      # Itinéraires : serveur OSRM de démonstration (trajets en voiture seulement).
+      VITE_OSRM_URL: ${OSRM_URL:-https://router.project-osrm.org}
+      VITE_OSRM_PROFIL: ${OSRM_PROFIL:-driving}
     ports:
       - "${FRONTEND_PORT:-5173}:5173"
     volumes:

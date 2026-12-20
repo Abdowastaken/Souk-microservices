@@ -32,20 +32,23 @@ class MarcheController extends Controller
 
     /**
      * Liste publique minimale : uniquement les marchés actifs, sans le
-     * responsable ni les règles internes.
+     * responsable ni les règles internes. Les coordonnées (lieu public)
+     * centrent la carte de l'inscription et du choix de destination.
      */
     public function publics(): JsonResponse
     {
         $marches = Marche::query()
             ->where('statut', 'actif')
             ->orderBy('nom')
-            ->get(['id', 'nom', 'ville']);
+            ->get(['id', 'nom', 'ville', 'latitude', 'longitude']);
 
         return response()->json([
             'marches' => $marches->map(fn (Marche $marche) => [
                 'id' => (string) $marche->id,
                 'nom' => $marche->nom,
                 'ville' => $marche->ville,
+                'latitude' => $marche->latitude === null ? null : (float) $marche->latitude,
+                'longitude' => $marche->longitude === null ? null : (float) $marche->longitude,
             ])->values(),
         ]);
     }

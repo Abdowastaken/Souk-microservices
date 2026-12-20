@@ -69,7 +69,7 @@ class MarcheTest extends TestCase
         $this->assertNotContains((string) $inactif->id, $ids);
 
         $premier = $reponse->json('marches.0');
-        $this->assertSame(['id', 'nom', 'ville'], array_keys($premier));
+        $this->assertSame(['id', 'nom', 'ville', 'latitude', 'longitude'], array_keys($premier));
     }
 
     public function test_un_responsable_modifie_les_regles_de_son_marche(): void

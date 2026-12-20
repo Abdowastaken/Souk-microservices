@@ -1,13 +1,16 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Bike, Check, Store } from 'lucide-react';
+import { marcheApi } from '../../api/marcheApi';
 import { panierApi } from '../../api/panierApi';
+import { SelecteurPosition } from '../../components/carte/SelecteurPosition';
 import { Alerte, Button, Card, Input, Skeleton, Textarea } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import { usePanier } from '../../context/PanierContext';
 import { useToast } from '../../context/ToastContext';
 import { useFormulaireApi } from '../../hooks/useFormulaireApi';
-import { LIBELLES_MODE_RECEPTION, dateDuJour, formaterKg, formaterMontant } from '../../i18n/libelles';
+import { useRequete } from '../../hooks/useRequete';
+import { LIBELLES_MODE_RECEPTION, dateDuJour, formaterCoordonnee, formaterKg, formaterMontant } from '../../i18n/libelles';
 import { TEXTES_ACHAT } from '../../i18n/textes';
 import { classesBoutonSecondaire } from '../../styles/ui';
 import { additionner } from './commun';
@@ -85,6 +88,10 @@ export function ValidationCommandePage() {
     note: '',
     date_souhaitee: '',
   }));
+  // Repère de livraison posé par le client (obligatoire en livraison).
+  const [destination, setDestination] = useState(null);
+  // La carte s'ouvre sur le marché du panier (coordonnées de /marches/publics).
+  const marches = useRequete('marches-publics', (signal) => marcheApi.listerMarchesPublics(signal));
   const envoi = useFormulaireApi(panierApi.validerPanier);
   const changer = (champ) => (evenement) => setValeurs((v) => ({ ...v, [champ]: evenement.target.value }));
 
@@ -103,7 +110,11 @@ export function ValidationCommandePage() {
   const livraison = valeurs.mode_reception === 'livraison';
   const total = livraison ? additionner(panier.sous_total, panier.frais_livraison) : Number(panier.sous_total);
   const e = envoi.erreurs;
-  const completes = valeurs.telephone_contact.trim() && (!livraison || (valeurs.adresse_livraison.trim() && valeurs.ville.trim()));
+  const completes =
+    valeurs.telephone_contact.trim() && (!livraison || (valeurs.adresse_livraison.trim() && valeurs.ville.trim() && destination));
+  const marche = (marches.donnees ?? []).find((m) => String(m.id) === String(panier.marche_id));
+  const centreMarche = marche?.latitude != null && marche?.longitude != null ? { latitude: marche.latitude, longitude: marche.longitude } : null;
+  const erreurDestination = e.destination_latitude ?? e.destination_longitude;
 
   async function confirmer() {
     const commande = await envoi.executer({
@@ -111,6 +122,8 @@ export function ValidationCommandePage() {
       telephone_contact: valeurs.telephone_contact.trim(),
       adresse_livraison: livraison ? valeurs.adresse_livraison.trim() : null,
       ville: livraison ? valeurs.ville.trim() : null,
+      destination_latitude: livraison ? destination?.latitude ?? null : null,
+      destination_longitude: livraison ? destination?.longitude ?? null : null,
       note: valeurs.note.trim() || null,
       date_souhaitee: valeurs.date_souhaitee || null,
     });
@@ -234,6 +247,19 @@ export function ValidationCommandePage() {
                     onChange={changer('ville')}
                     erreur={e.ville}
                   />
+                  <div className="sm:col-span-2">
+                    <SelecteurPosition
+                      valeur={destination}
+                      onChange={setDestination}
+                      centre={centreMarche}
+                      lieu={marche ? [marche.nom, marche.ville].filter(Boolean).join(', ') : null}
+                      libelle={T.destination}
+                      aide={T.destinationAide}
+                      erreur={erreurDestination}
+                      required
+                    />
+                    {!destination && !erreurDestination ? <p className="mt-1 text-xs text-encre-600">{T.destinationRequise}</p> : null}
+                  </div>
                 </>
               ) : null}
               <div className="sm:col-span-2">
@@ -281,6 +307,14 @@ export function ValidationCommandePage() {
                 <div className="sm:col-span-2">
                   <dt className="text-xs uppercase tracking-wide text-encre-500">{T.adresse}</dt>
                   <dd className="font-semibold">{`${valeurs.adresse_livraison}, ${valeurs.ville}`}</dd>
+                </div>
+              ) : null}
+              {livraison && destination ? (
+                <div className="sm:col-span-2">
+                  <dt className="text-xs uppercase tracking-wide text-encre-500">{T.destination}</dt>
+                  <dd className="font-semibold">
+                    {T.destinationPlacee} · {formaterCoordonnee(destination.latitude)}, {formaterCoordonnee(destination.longitude)}
+                  </dd>
                 </div>
               ) : null}
               {valeurs.note.trim() ? (

@@ -158,6 +158,43 @@
   /* Compatibilité : animation d'apparition utilisée par les sections existantes. */
   .monte { animation: var(--animate-monter); }
   .reveal { animation: var(--animate-monter); animation-delay: var(--d, 0ms); }
+
+  /* Cartes Leaflet : repères (divIcon) et tracés, aux couleurs de la charte. */
+  .repere-souk { background: none; border: 0; }
+  .repere-souk__pastille {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 9999px 9999px 9999px 0;
+    transform: rotate(-45deg);
+    border: 3px solid var(--color-white, #fff);
+    box-shadow: 0 4px 10px rgb(31 42 31 / 0.35);
+    background: var(--color-souk-600);
+  }
+  .repere-souk__pastille::after {
+    content: '';
+    width: 10px;
+    height: 10px;
+    border-radius: 9999px;
+    background: var(--color-white, #fff);
+  }
+  .repere-souk__pastille--client { background: var(--color-agrume-500); }
+  .repere-souk__pastille--marche { background: var(--color-souk-700); }
+  .repere-souk__pastille--livreur {
+    width: 22px;
+    height: 22px;
+    border-radius: 9999px;
+    transform: none;
+    background: var(--color-ardoise-500);
+  }
+  .repere-souk__pastille--livreur::after { width: 6px; height: 6px; }
+  .trace-itineraire { stroke: var(--color-souk-600); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+  .trace-itineraire--droite { stroke: var(--color-agrume-600); stroke-dasharray: 10 10; stroke-width: 4; }
+  .leaflet-container { font-family: var(--font-sans); }
+  .leaflet-container .leaflet-control-attribution { font-size: 11px; background: rgb(255 255 255 / 0.9); }
+  .leaflet-container a.leaflet-popup-close-button { color: var(--color-encre-600); }
 }
 
 /* Moins d'animations sur demande : tout devient instantané. */

@@ -42,11 +42,11 @@ export default [
   {
     // Un provider de contexte exporte aussi son hook d'accès : c'est voulu,
     // le fast refresh reste correct car le hook n'est pas un composant.
-    files: ['src/context/**/*.{js,jsx}'],
+    files: ['src/context/**/*.{js,jsx}', 'src/realtime/**/*.{js,jsx}'],
     rules: {
       'react-refresh/only-export-components': [
         'warn',
-        { allowConstantExport: true, allowExportNames: ['useAuth', 'useToast', 'usePanier'] },
+        { allowConstantExport: true, allowExportNames: ['useAuth', 'useToast', 'usePanier', 'useTempsReel', 'useEcouteTempsReel'] },
       ],
     },
   },
