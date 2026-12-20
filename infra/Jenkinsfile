@@ -22,13 +22,14 @@ pipeline {
         IMAGE_TAG           = "${env.BUILD_NUMBER}"
         REGISTRY_CREDENTIALS = 'souk-registry'
         GIT_CREDENTIALS      = 'souk-git'
-        SERVICES             = 'auth-users marche catalogue commandes stock-ventes livraison'
+        SERVICES             = 'auth-users marche catalogue commandes stock-ventes livraison notifications'
     }
 
     stages {
         stage('Start dependencies') {
             steps {
-                sh 'docker compose up -d --build mysql rabbitmq'
+                // notifications-reverb : WebSocketTest se connecte au vrai serveur.
+                sh 'docker compose up -d --build mysql rabbitmq notifications-reverb'
                 sh 'docker compose run --rm --no-deps liquibase'
             }
         }
@@ -67,7 +68,7 @@ pipeline {
                 sh '''
                     docker compose run --rm --no-deps --entrypoint bash liquibase -c '
                         set -euo pipefail
-                        for db in utilisateurs_db marche_db catalogue_db commandes_db stock_ventes_db livraison_db; do
+                        for db in utilisateurs_db marche_db catalogue_db commandes_db stock_ventes_db livraison_db notifications_db; do
                             echo "==> Validation de ${db}"
                             liquibase \
                                 --url="jdbc:mariadb://mysql:3306/${db}" \
@@ -117,8 +118,8 @@ pipeline {
                                 git config user.name "souk-ci"
                                 git config user.email "ci@souk.local"
 
-                                for f in infra/k8s/auth-users.yaml infra/k8s/marche.yaml infra/k8s/catalogue.yaml infra/k8s/commandes.yaml infra/k8s/stock-ventes.yaml infra/k8s/livraison.yaml; do
-                                    sed -i -E "s#image: .*souk/(auth-users|marche|catalogue|commandes|stock-ventes|livraison):.*#image: ${env.REGISTRY}/souk/\\1:${env.IMAGE_TAG}#" "\$f"
+                                for f in infra/k8s/auth-users.yaml infra/k8s/marche.yaml infra/k8s/catalogue.yaml infra/k8s/commandes.yaml infra/k8s/stock-ventes.yaml infra/k8s/livraison.yaml infra/k8s/notifications.yaml; do
+                                    sed -i -E "s#image: .*souk/(auth-users|marche|catalogue|commandes|stock-ventes|livraison|notifications):.*#image: ${env.REGISTRY}/souk/\\1:${env.IMAGE_TAG}#" "\$f"
                                 done
                                 sed -i -E "s#image: .*souk/frontend:.*#image: ${env.REGISTRY}/souk/frontend:${env.IMAGE_TAG}#" infra/k8s/frontend.yaml
                                 sed -i -E "s#image: .*souk/liquibase:.*#image: ${env.REGISTRY}/souk/liquibase:${env.IMAGE_TAG}#" infra/k8s/liquibase-job.yaml

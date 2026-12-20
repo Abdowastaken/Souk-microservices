@@ -1,4 +1,4 @@
-# Job d'initialisation du schéma : applique les 6 changelogs Liquibase.
+# Job d'initialisation du schéma : applique les 7 changelogs Liquibase.
 # L'image souk/liquibase est construite depuis infra/liquibase/Dockerfile.
 # Sync-wave -1 : après MySQL/RabbitMQ, avant les microservices.
 apiVersion: batch/v1
@@ -25,7 +25,7 @@ spec:
           args:
             - |
               set -euo pipefail
-              for db in utilisateurs_db marche_db catalogue_db commandes_db stock_ventes_db livraison_db; do
+              for db in utilisateurs_db marche_db catalogue_db commandes_db stock_ventes_db livraison_db notifications_db; do
                 echo "==> Liquibase : ${db}"
                 liquibase \
                   --url="jdbc:mariadb://mysql:3306/${db}" \

@@ -110,7 +110,7 @@ Publié quand la commande devient `retiree` ou `livree`.
 stock-ventes crée une vente confirmée `canal = en_ligne`. Dédoublonnage :
 `ventes.commande_client_id` UNIQUE.
 
-### `commande.client.echouee` (notifications)
+### `commande.client.echouee` → notifications
 
 `{commande_id, client_id, marchand_id, marche_id, mode_reception, motif, decision_stock: "en_attente"}`.
 
@@ -158,6 +158,32 @@ Tous les payloads `livraison.*` portent :
 Règles communes : tout autre type est acquitté sans effet ; commande inconnue ou
 statut incompatible (message tardif) : acquitté et journalisé, jamais de retour
 en arrière ; `commande_id` non numérique : DLQ.
+
+## Consommés par notifications (`notifications-consumer`, queue `souk.notifications.evenements`)
+
+Chaque événement devient une ou plusieurs lignes de `notifications_db.notifications`
+(textes rédigés en français par `RedactionNotifications`), écrites dans la même
+transaction que `evenements_traites` ; la diffusion Reverb a lieu **après** le
+commit, sur le canal privé du destinataire (`private-client.{id}`,
+`private-livreur.{id}`, `private-marchand.{id}`, événement `notification`). Une
+panne de Reverb n'empêche pas l'acquittement : la notification reste en base.
+
+| Type | Destinataire | Type de notification |
+|---|---|---|
+| `commande.prete_a_livrer` (mode livraison) | client | `commande.prete` |
+| `livraison.offre_envoyee` | livreur sollicité | `offre.recue` (`offre_id, expire_le, delai_s`, distances, frais ; aucune donnée du client) |
+| `livraison.offre_expiree` | livreur | `offre.expiree` |
+| `livraison.offre_annulee` | livreur | `offre.annulee` ou `course.annulee` |
+| `livraison.acceptee` | client et marchand | `livraison.livreur_trouve` (le prénom du livreur n'est donné qu'au marchand) |
+| `livraison.demarree` | client | `livraison.en_route` |
+| `livraison.proche` | client | `livraison.proche` : « Votre livreur est à moins de 100 m, préparez-vous à récupérer votre commande. » (ni distance, ni position) |
+| `livraison.livree` | client | `livraison.livree` |
+| `livraison.echouee` | client | `livraison.echouee` |
+| `livraison.sans_livreur` | marchand | `livraison.sans_livreur` |
+| `commande.client.echouee` | marchand | `commande.decision_stock_requise` |
+
+Un payload sans destinataire numérique part en DLQ sans être marqué traité ;
+`commande.prete_a_livrer` en retrait est acquitté sans notification.
 
 ## Limites connues
 
