@@ -9,8 +9,8 @@ use PhpAmqpLib\Message\AMQPMessage;
 
 /**
  * Consommateur RabbitMQ de commandes (repris de b70cf22, SOUK-36).
- * Événements du microservice livraison : livraison.livree et
- * livraison.echouee, appliqués aux commandes client.
+ * Événements du microservice livraison (livree, echouee, acceptee, demarree,
+ * proche, sans_livreur, recherche_relancee), appliqués aux commandes client.
  *
  * Exchange topic durable "souk.events", queue durable dédiée avec
  * dead-letter exchange "souk.events.dlq". Le message n'est acquitté qu'après
@@ -20,9 +20,9 @@ class ConsommeEvenements extends Command
 {
     protected $signature = 'rabbitmq:consommer {--queue= : Nom de la queue (défaut : souk.commandes.evenements)}';
 
-    protected $description = 'Consomme livraison.livree et livraison.echouee pour les commandes client';
+    protected $description = 'Consomme les événements livraison.* qui font avancer les commandes client';
 
-    private const ROUTING_KEYS = ['livraison.livree', 'livraison.echouee'];
+    private const ROUTING_KEYS = TraitementEvenements::TYPES_SUPPORTES;
 
     public function handle(TraitementEvenements $traitement): int
     {

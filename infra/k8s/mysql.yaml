@@ -1,4 +1,4 @@
-# MySQL 8.0 — 6 bases isolées, initialisées une seule fois.
+# MySQL 8.0 — 7 bases isolées, initialisées une seule fois.
 # Le script reprend database/init/01-databases.sql (environnement local).
 apiVersion: v1
 kind: ConfigMap
@@ -13,6 +13,7 @@ data:
     CREATE DATABASE IF NOT EXISTS commandes_db     CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
     CREATE DATABASE IF NOT EXISTS stock_ventes_db  CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
     CREATE DATABASE IF NOT EXISTS livraison_db     CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    CREATE DATABASE IF NOT EXISTS notifications_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
     CREATE USER IF NOT EXISTS 'souk'@'%' IDENTIFIED WITH mysql_native_password BY 'souk_secret';
     GRANT ALL PRIVILEGES ON utilisateurs_db.* TO 'souk'@'%';
@@ -21,6 +22,7 @@ data:
     GRANT ALL PRIVILEGES ON commandes_db.*    TO 'souk'@'%';
     GRANT ALL PRIVILEGES ON stock_ventes_db.* TO 'souk'@'%';
     GRANT ALL PRIVILEGES ON livraison_db.*    TO 'souk'@'%';
+    GRANT ALL PRIVILEGES ON notifications_db.* TO 'souk'@'%';
     GRANT PROCESS, REPLICATION CLIENT, SELECT ON *.* TO 'souk'@'%';
     FLUSH PRIVILEGES;
 ---

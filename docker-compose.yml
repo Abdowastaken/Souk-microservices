@@ -36,6 +36,32 @@ x-laravel-environment: &laravel-environment
   JWT_ALGO: HS256
   PHP_CLI_SERVER_WORKERS: 4
 
+# Réglages du dispatch des livreurs (services/livraison/config/livraison.php).
+x-livraison-reglages: &livraison-reglages
+  DELAI_OFFRE_S: ${DELAI_OFFRE_S:-30}
+  MAX_OFFRES: ${MAX_OFFRES:-5}
+  RAYON_PROCHE_M: ${RAYON_PROCHE_M:-100}
+  DELAI_ATTENTE_CLIENT_MIN: ${DELAI_ATTENTE_CLIENT_MIN:-10}
+  POSITION_PEREMPTION_S: ${POSITION_PEREMPTION_S:-120}
+
+# Temps réel (services/notifications, Laravel Reverb). REVERB_HOST est l'hôte
+# vu par l'API et le consommateur (réseau Docker) ; le navigateur passe par la
+# gateway (ws://localhost:8080/ws/app/{REVERB_APP_KEY}), qui retire le préfixe
+# /ws. Reverb écoute sans préfixe : le SDK Pusher de la publication serveur
+# ignore toute option path (Guzzle remplace le chemin de base).
+# BROADCAST_CONNECTION est posé dans chaque service : dans une fusion YAML
+# « <<: [a, b] », la PREMIÈRE ancre l'emporte (laravel-environment vaut log).
+x-reverb-reglages: &reverb-reglages
+  REVERB_APP_ID: ${REVERB_APP_ID}
+  REVERB_APP_KEY: ${REVERB_APP_KEY}
+  REVERB_APP_SECRET: ${REVERB_APP_SECRET}
+  REVERB_HOST: notifications-reverb
+  REVERB_PORT: 8080
+  REVERB_SCHEME: http
+  REVERB_SERVER_HOST: 0.0.0.0
+  REVERB_SERVER_PORT: 8080
+  REVERB_ALLOWED_ORIGINS: ${REVERB_ALLOWED_ORIGINS:-localhost,127.0.0.1}
+
 x-laravel-dependencies: &laravel-dependencies
   mysql:
     condition: service_healthy
@@ -81,7 +107,7 @@ services:
       - souk
 
   # -------------------------------------------------------------------------
-  # Liquibase — conteneur d'initialisation : applique les 6 changelogs au démarrage
+  # Liquibase — conteneur d'initialisation : applique les 7 changelogs au démarrage
   # -------------------------------------------------------------------------
   liquibase:
     image: liquibase/liquibase:4.31
@@ -91,7 +117,7 @@ services:
     command:
       - |
         set -euo pipefail
-        for db in utilisateurs_db marche_db catalogue_db commandes_db stock_ventes_db livraison_db; do
+        for db in utilisateurs_db marche_db catalogue_db commandes_db stock_ventes_db livraison_db notifications_db; do
           echo "==> Liquibase : application du changelog de $${db}"
           liquibase \
             --url="jdbc:mariadb://mysql:3306/$${db}" \
@@ -102,7 +128,7 @@ services:
             --log-level=INFO \
             update
         done
-        echo "==> Les 6 schémas sont à jour."
+        echo "==> Les 7 schémas sont à jour."
     environment:
       DB_USERNAME: ${DB_USERNAME:-souk}
       DB_PASSWORD: ${DB_PASSWORD:-souk_secret}
@@ -289,6 +315,35 @@ services:
       - souk
 
   # -------------------------------------------------------------------------
+  # Relais de l'outbox de commandes (commande.prete_a_livrer,
+  # commande.client.*) : publie sur RabbitMQ les événements écrits dans la
+  # transaction des transitions. Healthcheck : fichier de battement < 30 s.
+  # -------------------------------------------------------------------------
+  commandes-outbox:
+    build:
+      context: ./services/commandes
+      dockerfile: ../../docker/php/Dockerfile
+    image: souk/commandes:local
+    container_name: souk-commandes-outbox
+    restart: unless-stopped
+    command: ["php", "artisan", "outbox:relayer"]
+    environment:
+      <<: *laravel-environment
+      APP_NAME: SOUK - Commandes (outbox)
+      APP_KEY: ${APP_KEY_COMMANDES}
+      DB_DATABASE: commandes_db
+      SERVICE_NAME: commandes
+    depends_on: *laravel-dependencies
+    healthcheck:
+      test: ["CMD-SHELL", "test $$(( $$(date +%s) - $$(cat storage/app/outbox.battement 2>/dev/null || echo 0) )) -lt 30"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    networks:
+      - souk
+
+  # -------------------------------------------------------------------------
   # Microservice stock-ventes — stock_ventes_db — /api/stock/*
   # -------------------------------------------------------------------------
   stock-ventes:
@@ -343,7 +398,7 @@ services:
     container_name: souk-livraison
     restart: unless-stopped
     environment:
-      <<: *laravel-environment
+      <<: [*laravel-environment, *livraison-reglages]
       APP_NAME: SOUK - Livraison
       APP_KEY: ${APP_KEY_LIVRAISON}
       DB_DATABASE: livraison_db
@@ -367,13 +422,127 @@ services:
     restart: unless-stopped
     command: ["php", "artisan", "rabbitmq:consommer"]
     environment:
-      <<: *laravel-environment
+      <<: [*laravel-environment, *livraison-reglages]
       APP_NAME: SOUK - Livraison (consommateur)
       APP_KEY: ${APP_KEY_LIVRAISON}
       DB_DATABASE: livraison_db
       SERVICE_NAME: livraison
     depends_on: *laravel-dependencies
     # Même contrôle que commandes-worker : le consommateur tourne en PID 1.
+    healthcheck:
+      test: ["CMD-SHELL", "tr '\\0' ' ' < /proc/1/cmdline | grep -q 'rabbitmq:consommer'"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    networks:
+      - souk
+
+  # -------------------------------------------------------------------------
+  # Horloge du dispatch (livraison:ticker, toutes les 2 s) : expire les offres,
+  # sollicite le livreur suivant, publie l'outbox de livraison.
+  # Healthcheck : fichier de battement < 30 s.
+  # -------------------------------------------------------------------------
+  livraison-ticker:
+    build:
+      context: ./services/livraison
+      dockerfile: ../../docker/php/Dockerfile
+    image: souk/livraison:local
+    container_name: souk-livraison-ticker
+    restart: unless-stopped
+    command: ["php", "artisan", "livraison:ticker"]
+    environment:
+      <<: [*laravel-environment, *livraison-reglages]
+      APP_NAME: SOUK - Livraison (ticker)
+      APP_KEY: ${APP_KEY_LIVRAISON}
+      DB_DATABASE: livraison_db
+      SERVICE_NAME: livraison
+    depends_on: *laravel-dependencies
+    healthcheck:
+      test: ["CMD-SHELL", "test $$(( $$(date +%s) - $$(cat storage/app/ticker.battement 2>/dev/null || echo 0) )) -lt 30"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    networks:
+      - souk
+
+  # -------------------------------------------------------------------------
+  # Microservice notifications — notifications_db — /api/notifications/*
+  # Notifications persistantes et signature des canaux privés (broadcasting/auth).
+  # -------------------------------------------------------------------------
+  notifications:
+    build:
+      context: ./services/notifications
+      dockerfile: ../../docker/php/Dockerfile
+    image: souk/notifications:local
+    container_name: souk-notifications
+    restart: unless-stopped
+    environment:
+      <<: [*laravel-environment, *reverb-reglages]
+      APP_NAME: SOUK - Notifications
+      BROADCAST_CONNECTION: reverb
+      APP_KEY: ${APP_KEY_NOTIFICATIONS}
+      DB_DATABASE: notifications_db
+      SERVICE_NAME: notifications
+    ports:
+      - "${NOTIFICATIONS_PORT:-8007}:8000"
+    depends_on: *laravel-dependencies
+    healthcheck: *laravel-healthcheck
+    networks:
+      - souk
+
+  # -------------------------------------------------------------------------
+  # Serveur WebSocket Reverb (protocole Pusher) — même image, reverb:start.
+  # Écoute 0.0.0.0:8080 ; exposé par la gateway sous /ws/ (préfixe retiré).
+  # -------------------------------------------------------------------------
+  notifications-reverb:
+    build:
+      context: ./services/notifications
+      dockerfile: ../../docker/php/Dockerfile
+    image: souk/notifications:local
+    container_name: souk-notifications-reverb
+    restart: unless-stopped
+    command: ["php", "artisan", "reverb:start"]
+    environment:
+      <<: [*laravel-environment, *reverb-reglages]
+      APP_NAME: SOUK - Notifications (Reverb)
+      BROADCAST_CONNECTION: reverb
+      APP_KEY: ${APP_KEY_NOTIFICATIONS}
+      DB_DATABASE: notifications_db
+      SERVICE_NAME: notifications
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/up"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    networks:
+      - souk
+
+  # -------------------------------------------------------------------------
+  # Consommateur RabbitMQ de notifications (livraison.*, commande.*) :
+  # persiste puis diffuse sur Reverb. Idempotent (evenements_traites).
+  # -------------------------------------------------------------------------
+  notifications-consumer:
+    build:
+      context: ./services/notifications
+      dockerfile: ../../docker/php/Dockerfile
+    image: souk/notifications:local
+    container_name: souk-notifications-consumer
+    restart: unless-stopped
+    command: ["php", "artisan", "rabbitmq:consommer"]
+    environment:
+      <<: [*laravel-environment, *reverb-reglages]
+      APP_NAME: SOUK - Notifications (consommateur)
+      BROADCAST_CONNECTION: reverb
+      APP_KEY: ${APP_KEY_NOTIFICATIONS}
+      DB_DATABASE: notifications_db
+      SERVICE_NAME: notifications
+    depends_on:
+      <<: *laravel-dependencies
+      notifications-reverb:
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "tr '\\0' ' ' < /proc/1/cmdline | grep -q 'rabbitmq:consommer'"]
       interval: 15s
@@ -399,6 +568,7 @@ services:
       - "${PROMETHEUS_PORT:-9090}:9090"
     volumes:
       - ./infra/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/monitoring/alertes.yml:/etc/prometheus/alertes.yml:ro
       - prometheus_data:/prometheus
     networks:
       - souk
@@ -462,6 +632,13 @@ services:
       # Dans le conteneur, localhost désigne le conteneur lui-même : le proxy
       # /api de Vite (accès direct sur :5173) doit viser la gateway du réseau.
       VITE_PROXY_TARGET: http://gateway
+      # Temps réel : clé publique Reverb (pas un secret), WebSocket sous /ws
+      # sur la gateway ; hôte, port et schéma vides = ceux de la page.
+      VITE_REVERB_APP_KEY: ${REVERB_APP_KEY}
+      VITE_REVERB_PATH: /ws
+      # Itinéraires : serveur OSRM de démonstration (trajets en voiture seulement).
+      VITE_OSRM_URL: ${OSRM_URL:-https://router.project-osrm.org}
+      VITE_OSRM_PROFIL: ${OSRM_PROFIL:-driving}
     ports:
       - "${FRONTEND_PORT:-5173}:5173"
     volumes:
@@ -500,6 +677,10 @@ services:
       stock-ventes:
         condition: service_started
       livraison:
+        condition: service_started
+      notifications:
+        condition: service_started
+      notifications-reverb:
         condition: service_started
       frontend:
         condition: service_started

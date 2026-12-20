@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { marcheApi } from '../../api/marcheApi';
+import { SelecteurPosition } from '../../components/carte/SelecteurPosition';
+import { BORNES } from '../../config/carte';
 import { useAction } from '../../hooks/useAction';
 import { useRequete } from '../../hooks/useRequete';
 import { LIBELLES_STATUT_MARCHE, formaterMontant } from '../../i18n/libelles';
-import { Alerte, Badge, Carte, Champ, Chargement, EtatVide } from '../../components/ui';
+import { Alerte, Badge, Carte, Champ, Chargement, EtatVide, Input } from '../../components/ui';
+import { TEXTES_CARTE } from '../../i18n/textes';
 import {
   classesBoutonPrimaire,
   classesBoutonSecondaire,
@@ -22,7 +25,36 @@ const FORMULAIRE_VIDE = {
   seuilSuspension: '5',
   duree: '6',
   statut: 'actif',
+  latitude: '',
+  longitude: '',
 };
+
+const TC = TEXTES_CARTE.marche;
+
+/** Coordonnée saisie : nombre dans les bornes, '' (vide) ou une erreur. */
+function erreurCoordonnee(valeur, [min, max]) {
+  if (valeur === '' || valeur === null || valeur === undefined) {
+    return null;
+  }
+
+  const nombre = Number(valeur);
+
+  return Number.isFinite(nombre) && nombre >= min && nombre <= max ? null : TC.bornes(min, max);
+}
+
+function erreursPosition(formulaire) {
+  const erreurs = {
+    latitude: erreurCoordonnee(formulaire.latitude, BORNES.latitude),
+    longitude: erreurCoordonnee(formulaire.longitude, BORNES.longitude),
+  };
+  const vide = (v) => v === '' || v === null || v === undefined;
+
+  if (!erreurs.latitude && !erreurs.longitude && vide(formulaire.latitude) !== vide(formulaire.longitude)) {
+    erreurs[vide(formulaire.latitude) ? 'latitude' : 'longitude'] = TC.paire;
+  }
+
+  return erreurs;
+}
 
 export function MarchesSection() {
   const { donnees, chargement, erreur, recharger } = useRequete(
@@ -56,6 +88,8 @@ export function MarchesSection() {
       seuilSuspension: String(marche.seuil_suspension_strikes),
       duree: String(marche.duree_strike_mois),
       statut: marche.statut,
+      latitude: marche.latitude == null ? '' : String(marche.latitude),
+      longitude: marche.longitude == null ? '' : String(marche.longitude),
     });
     setMessage(null);
   }
@@ -69,6 +103,10 @@ export function MarchesSection() {
     evenement.preventDefault();
     setMessage(null);
 
+    if (Object.values(erreursPosition(formulaire)).some(Boolean)) {
+      return;
+    }
+
     const donnees = {
       nom: formulaire.nom,
       ville: formulaire.ville,
@@ -78,6 +116,8 @@ export function MarchesSection() {
       seuil_suspension_strikes: Number(formulaire.seuilSuspension),
       duree_strike_mois: Number(formulaire.duree),
       statut: formulaire.statut,
+      latitude: formulaire.latitude === '' ? null : Number(formulaire.latitude),
+      longitude: formulaire.longitude === '' ? null : Number(formulaire.longitude),
     };
 
     const resultat = await enregistrer.executer(edition?.id ?? null, donnees);
@@ -90,6 +130,11 @@ export function MarchesSection() {
   }
 
   const marches = donnees ?? [];
+  const erreursCarte = erreursPosition(formulaire);
+  const positionMarche =
+    formulaire.latitude !== '' && formulaire.longitude !== '' && !erreursCarte.latitude && !erreursCarte.longitude
+      ? { latitude: Number(formulaire.latitude), longitude: Number(formulaire.longitude) }
+      : null;
 
   return (
     <div className="space-y-5">
@@ -178,6 +223,44 @@ export function MarchesSection() {
                 <option value="inactif">Inactif</option>
               </select>
             </Champ>
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-[1fr_16rem]">
+            <SelecteurPosition
+              type="marche"
+              valeur={positionMarche}
+              onChange={(position) =>
+                setFormulaire((precedent) => ({ ...precedent, latitude: String(position.latitude), longitude: String(position.longitude) }))
+              }
+              lieu={formulaire.ville || null}
+              libelle={TC.libelle}
+              aide={TC.aide}
+              libelleCarte={TC.carte}
+            />
+            <div className="space-y-4">
+              <Input
+                libelle={TC.latitude}
+                type="number"
+                step="0.000001"
+                min={BORNES.latitude[0]}
+                max={BORNES.latitude[1]}
+                aide={TC.bornes(...BORNES.latitude)}
+                value={formulaire.latitude}
+                onChange={(evenement) => modifier('latitude', evenement.target.value)}
+                erreur={erreursCarte.latitude}
+              />
+              <Input
+                libelle={TC.longitude}
+                type="number"
+                step="0.000001"
+                min={BORNES.longitude[0]}
+                max={BORNES.longitude[1]}
+                aide={TC.bornes(...BORNES.longitude)}
+                value={formulaire.longitude}
+                onChange={(evenement) => modifier('longitude', evenement.target.value)}
+                erreur={erreursCarte.longitude}
+              />
+            </div>
           </div>
 
           <div className="flex flex-wrap gap-2">

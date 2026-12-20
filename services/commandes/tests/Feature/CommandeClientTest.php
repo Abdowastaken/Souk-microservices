@@ -39,6 +39,12 @@ class CommandeClientTest extends TestCase
     /** Réponse simulée de la réservation : null = succès. */
     private ?array $refusReservation = null;
 
+    /** Fiche interne simulée du marché (marche) : null = 404. */
+    private ?array $marcheSimule = [
+        'id' => self::MARCHE, 'nom' => 'Marché central de Casablanca', 'adresse' => 'Derb Omar',
+        'ville' => 'Casablanca', 'latitude' => 33.5965, 'longitude' => -7.6108, 'statut' => 'actif',
+    ];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -72,6 +78,12 @@ class CommandeClientTest extends TestCase
 
             if (preg_match('#/api/stock/interne/reservations-client/\d+/(liberer|perte)$#', $url) === 1) {
                 return Http::response(['reservations' => []]);
+            }
+
+            if (str_contains($url, '/interne/marches/')) {
+                return $this->marcheSimule === null
+                    ? Http::response(['erreur' => 'Ressource introuvable.', 'code' => 'ressource_introuvable'], 404)
+                    : Http::response(['marche' => $this->marcheSimule]);
             }
 
             if (str_contains($url, '/interne/clients/')) {
@@ -123,6 +135,8 @@ class CommandeClientTest extends TestCase
             'telephone_contact' => '0600000007',
             'adresse_livraison' => '12 rue Ibn Battouta',
             'ville' => 'Casablanca',
+            'destination_latitude' => 33.5731,
+            'destination_longitude' => -7.5898,
             'note' => 'Sonner deux fois',
         ], $surcharge));
     }
@@ -277,6 +291,9 @@ class CommandeClientTest extends TestCase
         $this->assertSame('10.00', (string) $commande->frais_livraison);
         // 2 kg x 9.00 + 1 kg x 8.50 + 10 de frais.
         $this->assertSame('36.50', (string) $commande->montant_total);
+        $this->assertSame('33.573100', (string) $commande->destination_latitude);
+        $this->assertSame('-7.589800', (string) $commande->destination_longitude);
+        $this->assertNull($commande->livraison_etape);
         $this->assertSame(2, $commande->lignes()->count());
         $this->assertSame('9.00', (string) $commande->lignes()->where('stock_id', '501')->value('prix_kg'));
         $this->assertSame(['en_attente'], $commande->historique()->pluck('statut')->all());
@@ -337,6 +354,12 @@ class CommandeClientTest extends TestCase
 
         $this->validerLivraison(['mode_reception' => 'drone'])->assertUnprocessable()
             ->assertJsonValidationErrors(['mode_reception'], 'details');
+
+        // Repère de destination obligatoire pour une livraison.
+        $this->validerLivraison(['destination_latitude' => null, 'destination_longitude' => null])
+            ->assertUnprocessable()
+            ->assertJsonPath('details.destination_latitude.0', 'Placez le repère de livraison sur la carte.')
+            ->assertJsonPath('details.destination_longitude.0', 'Placez le repère de livraison sur la carte.');
 
         $this->withHeaders($this->client())->postJson('/api/commandes/client/panier/valider', [])
             ->assertUnprocessable();
@@ -462,6 +485,63 @@ class CommandeClientTest extends TestCase
         $this->assertSame('0600000007', $payload['telephone_client']);
         $this->assertSame('36.50', $payload['montant_total']);
         $this->assertCount(2, $payload['lignes']);
+
+        // Champs du dispatch : destination, frais, note et point de départ (fiche interne du marché).
+        $this->assertSame(33.5731, $payload['destination_latitude']);
+        $this->assertSame(-7.5898, $payload['destination_longitude']);
+        $this->assertSame('10.00', $payload['frais_livraison']);
+        $this->assertSame('Sonner deux fois', $payload['note']);
+        $this->assertSame('Marché central de Casablanca', $payload['marche_nom']);
+        $this->assertSame('Casablanca', $payload['marche_ville']);
+        $this->assertSame(33.5965, $payload['marche_latitude']);
+        $this->assertSame(-7.6108, $payload['marche_longitude']);
+        $this->assertSame('recherche', $commande->fresh()->livraison_etape);
+    }
+
+    public function test_destination_hors_maroc_ou_hors_bornes_422(): void
+    {
+        $this->ajouter('501', 1)->assertCreated();
+
+        // Paris : coordonnées valides mais hors du Maroc.
+        $this->validerLivraison(['destination_latitude' => 48.8566, 'destination_longitude' => 2.3522])
+            ->assertUnprocessable()
+            ->assertJsonPath('details.destination_latitude.0', 'La destination doit se trouver au Maroc.');
+
+        $this->validerLivraison(['destination_latitude' => 95, 'destination_longitude' => -7.6])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['destination_latitude'], 'details');
+
+        $this->validerLivraison(['destination_latitude' => 33.5, 'destination_longitude' => 'est'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['destination_longitude'], 'details');
+
+        // Un retrait n'a pas besoin de destination.
+        $this->withHeaders($this->client())->postJson('/api/commandes/client/panier/valider', [
+            'mode_reception' => 'retrait', 'telephone_contact' => '0600000007',
+        ])->assertCreated()->assertJsonPath('commande.destination_latitude', null);
+    }
+
+    public function test_pret_a_livrer_refuse_si_le_marche_n_a_pas_de_coordonnees(): void
+    {
+        $commande = $this->commandeLivraison();
+        $this->action($commande, 'accepter')->assertOk();
+        $this->action($commande, 'preparer')->assertOk();
+
+        $this->marcheSimule['latitude'] = null;
+        $this->marcheSimule['longitude'] = null;
+
+        $this->action($commande, 'prete')->assertStatus(409)->assertJsonPath('code', 'marche_sans_coordonnees');
+        $this->assertSame('en_preparation', $commande->fresh()->statut);
+        Event::assertNotDispatched(CommandeClientEvenement::class, fn ($e) => $e->type() === 'commande.prete_a_livrer');
+
+        // Marché introuvable : même refus.
+        $this->marcheSimule = null;
+        $this->action($commande, 'prete')->assertStatus(409)->assertJsonPath('code', 'marche_sans_coordonnees');
+
+        // Un retrait ne consulte pas le marché.
+        $retrait = $this->commandeRetrait();
+        $this->avancerJusquA($retrait, 'prete_a_recuperer');
+        $this->assertSame('prete_a_recuperer', $retrait->fresh()->statut);
     }
 
     /**
@@ -555,8 +635,11 @@ class CommandeClientTest extends TestCase
             ->assertJsonPath('commande.statut', 'annulee');
         $this->assertSame(1, $this->appelsStock('/reservations-client/'.$parMarchand->id.'/liberer'));
 
+        // livraison annule la mission à partir de ce message : client_id et marchand_id sont présents.
         Event::assertDispatched(CommandeClientEvenement::class, fn ($e) => $e->type() === 'commande.client.annulee'
             && $e->payload()['commande_id'] === (string) $parMarchand->id
+            && $e->payload()['client_id'] === self::CLIENT
+            && $e->payload()['marchand_id'] === self::MARCHAND
             && $e->payload()['statut_precedent'] === 'prete_a_livrer');
     }
 
@@ -629,11 +712,55 @@ class CommandeClientTest extends TestCase
             ->assertJsonPath('commandes.0.actions', ['decision_stock']);
     }
 
+    public function test_etapes_de_livraison_suivies_sans_position_et_sans_doublon(): void
+    {
+        $commande = $this->commandeLivraison();
+        $this->avancerJusquA($commande, 'prete_a_livrer');
+        $traitement = app(TraitementEvenements::class);
+        $base = ['livraison_id' => '57', 'commande_id' => (string) $commande->id, 'client_id' => self::CLIENT, 'marchand_id' => self::MARCHAND];
+
+        $this->assertSame('traite', $traitement->traiter($this->evenement('livraison.sans_livreur', $base + ['livreur_id' => null])));
+        $this->assertSame('sans_livreur', $commande->fresh()->livraison_etape);
+
+        $this->assertSame('traite', $traitement->traiter($this->evenement('livraison.recherche_relancee', $base + ['livreur_id' => null])));
+        $this->assertSame('recherche', $commande->fresh()->livraison_etape);
+
+        $acceptee = $this->evenement('livraison.acceptee', $base + ['livreur_id' => '82']);
+        $this->assertSame('traite', $traitement->traiter($acceptee));
+        $this->assertSame('deja_traite', $traitement->traiter($acceptee));
+        $this->assertSame('vers_marche', $commande->fresh()->livraison_etape);
+        $this->assertSame('prete_a_livrer', $commande->fresh()->statut);
+
+        // Le livreur a récupéré la commande : en_livraison, l'annulation du marchand est refusée.
+        $this->assertSame('traite', $traitement->traiter($this->evenement('livraison.demarree', $base + ['livreur_id' => '82'])));
+        $commande->refresh();
+        $this->assertSame('en_livraison', $commande->statut);
+        $this->assertSame('vers_client', $commande->livraison_etape);
+        $this->assertSame(1, $commande->historique()->where('statut', 'en_livraison')->where('acteur_role', 'systeme')->count());
+        $this->action($commande, 'annuler', ['motif' => 'Trop tard'])->assertStatus(409);
+
+        $proche = $this->evenement('livraison.proche', $base + ['livreur_id' => '82']);
+        $this->assertSame('traite', $traitement->traiter($proche));
+        $this->assertSame('deja_traite', $traitement->traiter($proche));
+        $this->assertSame('arrive', $commande->fresh()->livraison_etape);
+
+        // Message tardif : une étape antérieure ne fait pas reculer la commande.
+        $this->assertSame('ignore', $traitement->traiter($this->evenement('livraison.sans_livreur', $base)));
+        $this->assertSame('arrive', $commande->fresh()->livraison_etape);
+
+        // Le client voit l'étape, jamais une position de livreur.
+        $reponse = $this->withHeaders($this->client())->getJson('/api/commandes/client/'.$commande->id)->assertOk()
+            ->assertJsonPath('commande.livraison_etape', 'arrive');
+        $this->assertStringNotContainsString('livreur_latitude', $reponse->getContent());
+        $this->assertStringNotContainsString('position', $reponse->getContent());
+    }
+
     public function test_evenements_inconnus_ou_commande_inconnue_ignores(): void
     {
         $traitement = app(TraitementEvenements::class);
 
-        $this->assertSame('ignore', $traitement->traiter($this->evenement('livraison.acceptee', ['commande_id' => '1'])));
+        $this->assertSame('ignore', $traitement->traiter($this->evenement('livraison.inconnu', ['commande_id' => '1'])));
+        $this->assertSame('ignore', $traitement->traiter($this->evenement('livraison.acceptee', ['commande_id' => '987654321'])));
         $this->assertSame('ignore', $traitement->traiter($this->evenement('livraison.livree', ['commande_id' => '987654321'])));
 
         $this->expectException(\InvalidArgumentException::class);

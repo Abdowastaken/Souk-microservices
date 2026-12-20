@@ -108,4 +108,46 @@ class InterneUtilisateurTest extends TestCase
             ->assertNotFound()
             ->assertJsonPath('code', 'marchand_introuvable');
     }
+
+    public function test_livreur_interne_donne_validation_marche_et_contact_sans_cin_ni_email(): void
+    {
+        $livreur = $this->compte('livreur');
+        $livreur->livreur()->create(['type_vehicule' => 'moto', 'statut_validation' => 'valide']);
+
+        $reponse = $this->withHeaders($this->service())
+            ->getJson('/interne/livreurs/'.$livreur->id)
+            ->assertOk()
+            ->assertJsonPath('livreur.statut_validation', 'valide')
+            ->assertJsonPath('livreur.marche_id', '1')
+            ->assertJsonPath('livreur.prenom', 'Salma')
+            ->assertJsonPath('livreur.telephone', $livreur->telephone);
+
+        $this->assertEqualsCanonicalizing(
+            ['id', 'prenom', 'nom', 'telephone', 'marche_id', 'statut', 'statut_validation', 'type_vehicule'],
+            array_keys($reponse->json('livreur')),
+        );
+
+        $corps = $reponse->getContent();
+        $this->assertStringNotContainsString($livreur->email, $corps);
+        $this->assertStringNotContainsString((string) $livreur->getRawOriginal('cin'), $corps);
+        $this->assertStringNotContainsString('cin', $corps);
+    }
+
+    public function test_livreur_interne_exige_le_jeton_et_404_pour_un_autre_role(): void
+    {
+        $livreur = $this->compte('livreur');
+        $livreur->livreur()->create(['type_vehicule' => 'velo']);
+
+        $this->getJson('/interne/livreurs/'.$livreur->id)->assertUnauthorized();
+
+        $this->withHeaders($this->service())
+            ->getJson('/interne/livreurs/'.$this->compte('client')->id)
+            ->assertNotFound()
+            ->assertJsonPath('code', 'livreur_introuvable');
+
+        $this->withHeaders($this->service())
+            ->getJson('/interne/livreurs/'.$livreur->id)
+            ->assertOk()
+            ->assertJsonPath('livreur.statut_validation', 'en_attente');
+    }
 }

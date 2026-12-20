@@ -11,6 +11,12 @@ const DEPENDANCES_GRAPHIQUES = /node_modules\/(recharts|d3-[a-z-]+|victory-vendo
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // Pré-optimisées au démarrage du serveur de dev : découvertes plus tard
+  // (pages chargées à la demande), elles forceraient un rechargement et une
+  // seconde copie de React dans la page.
+  optimizeDeps: {
+    include: ['leaflet', 'react-leaflet', 'laravel-echo', 'pusher-js'],
+  },
   build: {
     rollupOptions: {
       output: {

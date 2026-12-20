@@ -5,13 +5,17 @@ global:
   scrape_interval: 15s
   evaluation_interval: 15s
 
+# Alertes : outbox bloquée (RabbitMQ ou relais arrêté).
+rule_files:
+  - /etc/prometheus/alertes.yml
+
 scrape_configs:
   # Prometheus lui-même (santé de l'instance).
   - job_name: prometheus
     static_configs:
       - targets: ["localhost:9090"]
 
-  # Les 6 microservices Laravel exposent /metrics (route interne).
+  # Les 7 microservices Laravel exposent /metrics (route interne).
   - job_name: laravel
     metrics_path: /metrics
     static_configs:
@@ -33,6 +37,9 @@ scrape_configs:
       - targets: ["livraison:8000"]
         labels:
           service: livraison
+      - targets: ["notifications:8000"]
+        labels:
+          service: notifications
 
   # Plugin rabbitmq_prometheus, activé dans docker-compose.yml.
   - job_name: rabbitmq

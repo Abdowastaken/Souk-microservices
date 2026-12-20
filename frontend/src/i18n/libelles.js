@@ -164,17 +164,31 @@ export const LIBELLES_STATUT_VENTE = {
 };
 
 export const LIBELLES_STATUT_LIVRAISON = {
-  a_affecter: 'À affecter',
+  a_affecter: 'Recherche d’un livreur',
   acceptee: 'Acceptée',
   en_cours: 'En cours',
   livree: 'Livrée',
   echec: 'Échec',
+  annulee: 'Annulée',
+};
+
+/** Étape de livraison (commandes_client.livraison_etape et livraison.etape). */
+export const LIBELLES_ETAPE_LIVRAISON = {
+  recherche: 'Recherche d’un livreur',
+  sans_livreur: 'Aucun livreur disponible',
+  vers_marche: 'Livreur en route vers le marché',
+  vers_client: 'En livraison',
+  arrive: 'Livreur arrivé chez le client',
+  livree: 'Livrée',
+  echec: 'Livraison échouée',
+  annulee: 'Annulée',
 };
 
 export const LIBELLES_ACTEUR_LIVRAISON = {
   systeme: 'Système',
   service: 'Service',
   livreur: 'Livreur',
+  marchand: 'Marchand',
   admin: 'Administrateur',
 };
 
@@ -344,4 +358,55 @@ export function formaterMois(cle, long = false) {
   }
 
   return (long ? FORMAT_MOIS_LONG : FORMAT_MOIS).format(new Date(annee, mois - 1, 1));
+}
+
+const FORMAT_KM = new Intl.NumberFormat('fr-MA', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const FORMAT_COORDONNEE = new Intl.NumberFormat('fr-MA', { minimumFractionDigits: 6, maximumFractionDigits: 6 });
+
+/** Nombre fourni par l'API, ou null s'il est absent (jamais 0 par défaut). */
+function nombreOuNull(valeur) {
+  if (valeur === null || valeur === undefined || valeur === '') {
+    return null;
+  }
+
+  const nombre = Number(valeur);
+
+  return Number.isFinite(nombre) ? nombre : null;
+}
+
+/** Distance en mètres renvoyée par l'API : « 450 m » ou « 2,4 km ». */
+export function formaterDistance(metres) {
+  const nombre = nombreOuNull(metres);
+
+  if (nombre === null) {
+    return '—';
+  }
+
+  return nombre < 1000 ? `${FORMAT_ENTIER.format(Math.round(nombre))} m` : `${FORMAT_KM.format(nombre / 1000)} km`;
+}
+
+/** Durée en secondes (OSRM) : « 4 min » ou « 1 h 05 ». */
+export function formaterDuree(secondes) {
+  const nombre = nombreOuNull(secondes);
+
+  if (nombre === null) {
+    return '—';
+  }
+
+  const minutes = Math.max(1, Math.round(nombre / 60));
+
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`;
+}
+
+/** Compte à rebours en secondes : « 0:27 », « 9:05 ». */
+export function formaterCompteARebours(secondes) {
+  const total = Math.max(0, Math.ceil(secondes));
+
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
+export function formaterCoordonnee(valeur) {
+  const nombre = nombreOuNull(valeur);
+
+  return nombre === null ? '—' : FORMAT_COORDONNEE.format(nombre);
 }

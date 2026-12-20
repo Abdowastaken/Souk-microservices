@@ -1,0 +1,33 @@
+# Alertes Prometheus de la pile SOUK.
+groups:
+  - name: outbox
+    rules:
+      # Un événement attend depuis plus de 2 minutes : RabbitMQ, le relais
+      # (commandes-outbox) ou le ticker (livraison-ticker) est arrêté.
+      - alert: OutboxBloquee
+        expr: souk_outbox_plus_ancien_secondes > 120
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Outbox de {{ $labels.service }} bloquée"
+          description: "Le plus ancien événement non publié attend depuis {{ $value }} s."
+
+      - alert: OutboxEnRetard
+        expr: souk_outbox_evenements_en_attente > 100
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Outbox de {{ $labels.service }} en retard"
+          description: "{{ $value }} événements en attente de publication."
+
+  - name: livraison
+    rules:
+      - alert: AucunLivreurDisponible
+        expr: souk_livraison_livreurs_disponibles == 0
+        for: 30m
+        labels:
+          severity: info
+        annotations:
+          summary: "Aucun livreur disponible depuis 30 minutes"

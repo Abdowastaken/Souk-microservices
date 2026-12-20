@@ -119,6 +119,41 @@ data:
                 proxy_read_timeout    60s;
             }
 
+            location /api/notifications {
+                set $notifications http://notifications.souk.svc.cluster.local:8000;
+                proxy_pass $notifications;
+                proxy_http_version 1.1;
+                proxy_set_header Host              $host;
+                proxy_set_header X-Real-IP         $remote_addr;
+                proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+                proxy_set_header X-Forwarded-Proto $scheme;
+                proxy_connect_timeout 5s;
+                proxy_read_timeout    60s;
+            }
+
+            # WebSocket Reverb : /ws/app/{clé} -> /app/{clé}. L'API HTTP de
+            # publication (/apps/...) reste interne au cluster.
+            location ^~ /ws/apps/ {
+                default_type application/json;
+                return 404 '{"erreur":"Ressource introuvable.","code":"ressource_introuvable"}';
+            }
+
+            location /ws/ {
+                set $reverb http://notifications-reverb.souk.svc.cluster.local:8080;
+                rewrite ^/ws/(.*)$ /$1 break;
+                proxy_pass $reverb;
+                proxy_http_version 1.1;
+                proxy_set_header Host              $host;
+                proxy_set_header X-Real-IP         $remote_addr;
+                proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+                proxy_set_header X-Forwarded-Proto $scheme;
+                proxy_set_header Upgrade           $http_upgrade;
+                proxy_set_header Connection        $connection_upgrade;
+                proxy_connect_timeout 5s;
+                proxy_read_timeout    3600s;
+                proxy_send_timeout    3600s;
+            }
+
             location /api/ {
                 default_type application/json;
                 return 404 '{"erreur":"Route API inconnue","code":"route_inconnue"}';

@@ -9,5 +9,6 @@
     <include file="changelogs/marche_db/002-abonnements.sql" relativeToChangelogFile="true"/>
     <include file="changelogs/marche_db/003-boutiques.sql" relativeToChangelogFile="true"/>
     <include file="changelogs/marche_db/004-loyers.sql" relativeToChangelogFile="true"/>
+    <include file="changelogs/marche_db/005-coordonnees-marches.sql" relativeToChangelogFile="true"/>
 
 </databaseChangeLog>

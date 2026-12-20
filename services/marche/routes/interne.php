@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\InterneMarcheController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -7,9 +8,15 @@ use Illuminate\Support\Facades\Route;
 | Routes internes (appels serveur à serveur)
 |--------------------------------------------------------------------------
 |
-| Aucune route interne propre à marche en phase 2 : la consultation des règles
-| passe par /api/marche/marches/{id}/regles, protégée par le jeton de service
-| ou un JWT (voir routes/api.php). Ce fichier reste monté pour les phases
-| suivantes (ex. vérification d'un abonnement avant acceptation de commande).
+| Accessibles uniquement en direct sur http://marche:8000/interne/...
+| Elles ne sont pas routées par la gateway Nginx et exigent X-Service-Token.
+| La consultation des règles reste sur /api/marche/marches/{id}/regles.
 |
 */
+
+Route::middleware('service')->group(function () {
+    // livraison et commandes : nom, adresse, ville et coordonnées d'un marché.
+    Route::get('marches/{marche}', [InterneMarcheController::class, 'montrer'])
+        ->whereNumber('marche')
+        ->name('interne.marches.montrer');
+});

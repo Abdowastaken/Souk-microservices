@@ -12,10 +12,13 @@ import {
   PackageX,
   Phone,
   RotateCcw,
+  Search,
+  Truck,
   X,
 } from 'lucide-react';
 import { EVENEMENT_COMMANDES_CLIENT, commandesClientApi } from '../../api/commandesClientApi';
 import { messageErreur } from '../../api/client';
+import { livraisonApi } from '../../api/livraisonApi';
 import { BadgeStatutCommandeClient, HistoriqueCommande, LignesCommande } from '../../components/CommandeClient';
 import { Alerte, Badge, Button, Card, EmptyState, Modal, Select, Skeleton, Textarea } from '../../components/ui';
 import { useToast } from '../../context/ToastContext';
@@ -23,6 +26,7 @@ import { useActualisation } from '../../hooks/useActualisation';
 import { useRequete } from '../../hooks/useRequete';
 import {
   LIBELLES_DECISION_STOCK,
+  LIBELLES_ETAPE_LIVRAISON,
   LIBELLES_MODE_RECEPTION,
   LIBELLES_STATUT_PAIEMENT,
   formaterDate,
@@ -31,6 +35,7 @@ import {
   formaterMontant,
 } from '../../i18n/libelles';
 import { TEXTES_COMMANDES_CLIENT, TEXTES_COMMANDES_RECUES, TEXTES_UI } from '../../i18n/textes';
+import { useEcouteTempsReel } from '../../realtime/TempsReelContext';
 import { ACTUALISATION_MS, OPTIONS_STATUT_COMMANDE_CLIENT } from '../client/commun';
 
 const T = TEXTES_COMMANDES_RECUES;
@@ -40,6 +45,42 @@ const PAR_PAGE = 10;
 /** Actions directes (sans saisie) : nom d'action de l'API → icône. */
 const ACTIONS_DIRECTES = { accepter: Check, preparer: ChefHat, prete: PackageCheck };
 const CHEMIN_ACTION = { accepter: 'accepter', preparer: 'preparer', prete: 'prete', retrait_effectue: 'retrait-effectue' };
+
+/** Étapes où un livreur a accepté la course : son prénom et son téléphone sont visibles. */
+const ETAPES_AVEC_LIVREUR = ['vers_marche', 'vers_client', 'arrive'];
+const TON_ETAPE = { sans_livreur: 'alerte', recherche: 'alerte', livree: 'succes', echec: 'danger', annulee: 'neutre' };
+
+/** Prénom et téléphone du livreur, lus dans le service livraison (après acceptation seulement). */
+function LivreurDeLaCommande({ commandeId, etape }) {
+  const requete = useRequete(`livraison-commande-${commandeId}-${etape}`, (signal) => livraisonApi.parCommande(commandeId, signal));
+  const livreur = requete.donnees?.livreur;
+
+  if (requete.chargement && !requete.donnees) {
+    return <Skeleton className="h-5 w-40" />;
+  }
+
+  if (!livreur?.prenom) {
+    return null;
+  }
+
+  return (
+    <p className="flex flex-wrap items-center gap-2 text-sm">
+      <Truck aria-hidden="true" className="h-4 w-4 text-ardoise-700" />
+      <span className="text-encre-600">{T.livreur} :</span>
+      <span className="font-semibold text-encre-900">{livreur.prenom}</span>
+      {livreur.telephone ? (
+        <a
+          href={`tel:${livreur.telephone}`}
+          aria-label={T.appelerLivreur(livreur.prenom, livreur.telephone)}
+          className="inline-flex min-h-11 items-center gap-1 font-semibold text-souk-700 hover:underline"
+        >
+          <Phone aria-hidden="true" className="h-3.5 w-3.5" />
+          {livreur.telephone}
+        </a>
+      ) : null}
+    </p>
+  );
+}
 
 function libelleAction(nom, commande) {
   if (nom === 'prete') {
@@ -118,7 +159,34 @@ function CarteCommandeRecue({ commande, onAction, enCours }) {
         <LignesCommande commande={commande} />
       </div>
 
-      {commande.statut === 'prete_a_livrer' ? <p className="mt-3 text-xs text-encre-500">{T.pretLivraisonAide}</p> : null}
+      {commande.mode_reception === 'livraison' && commande.livraison_etape ? (
+        <div className="mt-4 space-y-2 rounded-xl bg-creme/60 p-3" aria-live="polite">
+          <p className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-encre-600">{T.etapeLivraison} :</span>
+            <Badge ton={TON_ETAPE[commande.livraison_etape] ?? 'info'}>
+              {LIBELLES_ETAPE_LIVRAISON[commande.livraison_etape] ?? commande.livraison_etape}
+            </Badge>
+          </p>
+          {ETAPES_AVEC_LIVREUR.includes(commande.livraison_etape) && ['prete_a_livrer', 'en_livraison'].includes(commande.statut) ? (
+            <LivreurDeLaCommande commandeId={commande.id} etape={commande.livraison_etape} />
+          ) : null}
+          {commande.statut === 'prete_a_livrer' && commande.livraison_etape === 'sans_livreur' ? (
+            <Alerte
+              ton="alerte"
+              action={
+                <Button variante="secondaire" icone={Search} enCours={enCours === 'relancer'} disabled={Boolean(enCours)} onClick={() => onAction('relancer', commande)}>
+                  {T.relancer}
+                </Button>
+              }
+            >
+              {T.sansLivreur}
+            </Alerte>
+          ) : null}
+        </div>
+      ) : null}
+      {commande.statut === 'prete_a_livrer' && commande.livraison_etape !== 'sans_livreur' ? (
+        <p className="mt-3 text-xs text-encre-500">{T.pretLivraisonAide}</p>
+      ) : null}
 
       <footer className="mt-4 flex flex-wrap items-center gap-2 border-t border-encre-100 pt-4">
         {actions.includes('decision_stock') ? (
@@ -291,6 +359,21 @@ export function CommandesClientsSection() {
     window.dispatchEvent(new Event(EVENEMENT_COMMANDES_CLIENT));
   }
 
+  // Étapes de livraison et décisions de stock poussées en temps réel.
+  useEcouteTempsReel({
+    surNotification: (notification) => {
+      if (notification.donnees?.commande_id && !dialogue) {
+        rafraichir();
+      }
+    },
+    surResynchronisation: () => {
+      if (!dialogue) {
+        requete.recharger();
+        attente.recharger();
+      }
+    },
+  });
+
   async function executer(nom, appel, succes) {
     setEnCours(nom);
     setErreurDialogue(null);
@@ -301,10 +384,12 @@ export function CommandesClientsSection() {
       setDialogue(null);
       rafraichir();
     } catch (e) {
+      const message = e?.code === 'marche_sans_coordonnees' ? T.marcheSansCoordonnees : messageErreur(e);
+
       if (dialogue) {
-        setErreurDialogue(messageErreur(e));
+        setErreurDialogue(message);
       } else {
-        afficher(messageErreur(e), 'danger');
+        afficher(message, 'danger');
       }
       // Le statut a pu changer entre-temps (409) : on relit la liste.
       requete.recharger();
@@ -314,6 +399,11 @@ export function CommandesClientsSection() {
   }
 
   function surAction(nom, commande) {
+    if (nom === 'relancer') {
+      void executer(nom, () => livraisonApi.relancer(commande.id), T.relancee);
+      return;
+    }
+
     if (ACTIONS_DIRECTES[nom]) {
       void executer(nom, () => commandesClientApi.action(commande.id, CHEMIN_ACTION[nom]), T.succes[nom]);
       return;

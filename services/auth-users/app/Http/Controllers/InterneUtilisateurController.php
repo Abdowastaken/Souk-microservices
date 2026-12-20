@@ -13,6 +13,9 @@ use Illuminate\Http\JsonResponse;
  *    le contact. Jamais le CIN, l'email ni l'adresse complète.
  *  - marchands/{id} : stock-ventes rattache les stocks existants au marché
  *    du marchand (commande stocks:rattacher-marches).
+ *  - livreurs/{id} : livraison vérifie la validation du livreur avant chaque
+ *    action et lit son marché ; prénom, nom et téléphone sont montrés au
+ *    marchand après acceptation d'une course. Jamais le CIN ni l'email.
  */
 class InterneUtilisateurController extends Controller
 {
@@ -55,6 +58,31 @@ class InterneUtilisateurController extends Controller
                 'id' => (string) $utilisateur->id,
                 'marche_id' => $utilisateur->marche_id !== null ? (string) $utilisateur->marche_id : null,
                 'statut' => $utilisateur->statut,
+            ],
+        ]);
+    }
+
+    public function livreur(string $id): JsonResponse
+    {
+        $utilisateur = Utilisateur::query()->with('livreur')->where('role', 'livreur')->find($id);
+
+        if (! $utilisateur || $utilisateur->livreur === null) {
+            return response()->json([
+                'erreur' => 'Livreur introuvable.',
+                'code' => 'livreur_introuvable',
+            ], 404);
+        }
+
+        return response()->json([
+            'livreur' => [
+                'id' => (string) $utilisateur->id,
+                'prenom' => $utilisateur->prenom,
+                'nom' => $utilisateur->nom,
+                'telephone' => $utilisateur->telephone,
+                'marche_id' => $utilisateur->marche_id !== null ? (string) $utilisateur->marche_id : null,
+                'statut' => $utilisateur->statut,
+                'statut_validation' => $utilisateur->livreur->statut_validation,
+                'type_vehicule' => $utilisateur->livreur->type_vehicule,
             ],
         ]);
     }

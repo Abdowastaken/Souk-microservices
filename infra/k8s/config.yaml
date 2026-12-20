@@ -1,4 +1,4 @@
-# Configuration partagée par les 6 microservices.
+# Configuration partagée par les 7 microservices.
 # Les valeurs sont celles de l'environnement de démonstration local Docker Desktop.
 apiVersion: v1
 kind: ConfigMap
@@ -30,6 +30,21 @@ data:
   RABBITMQ_VHOST: /
   JWT_TTL: "120"
   JWT_ALGO: HS256
+  # Dispatch des livreurs (services/livraison/config/livraison.php).
+  DELAI_OFFRE_S: "30"
+  MAX_OFFRES: "5"
+  RAYON_PROCHE_M: "100"
+  DELAI_ATTENTE_CLIENT_MIN: "10"
+  POSITION_PEREMPTION_S: "120"
+  # Temps réel (services/notifications, Laravel Reverb).
+  REVERB_APP_ID: souk-local
+  REVERB_APP_KEY: souk-local-cle
+  REVERB_HOST: notifications-reverb
+  REVERB_PORT: "8080"
+  REVERB_SCHEME: http
+  REVERB_SERVER_HOST: 0.0.0.0
+  REVERB_SERVER_PORT: "8080"
+  REVERB_ALLOWED_ORIGINS: localhost,127.0.0.1
 ---
 # Secrets de DÉMONSTRATION. En production : External Secrets / Sealed Secrets.
 apiVersion: v1
@@ -50,3 +65,5 @@ stringData:
   APP_KEY_COMMANDES: base64:TrpbtfcWr/YFO6G3pntOCyYuVtXlAL16Ve8eQ8bJAKA=
   APP_KEY_STOCK_VENTES: base64:uwbstb7SLtI589iyiySSLEh2h1KcQtsA5QVo/kGsz7o=
   APP_KEY_LIVRAISON: base64:Rp45UxSJke619lLG8na7Uyo2WRK4PF1y5Zw84AOwiT8=
+  APP_KEY_NOTIFICATIONS: base64:l6xV3vlvtuxcL9yVLMwWjVRjxjlHblTaicG2ainx558=
+  REVERB_APP_SECRET: change-me-reverb-secret

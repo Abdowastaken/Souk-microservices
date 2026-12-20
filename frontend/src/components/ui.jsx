@@ -356,10 +356,21 @@ export function Table({ colonnes, lignes, cleLigne = (ligne) => ligne.id, legend
   );
 }
 
-/** Fenêtre modale accessible : Échap ferme, le focus entre puis revient au déclencheur. */
-export function Modal({ ouvert, titre, description, onFermer, children, pied }) {
+const SELECTEUR_FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Fenêtre modale accessible : le focus entre, reste piégé dans la fenêtre
+ * (Tab / Maj+Tab) puis revient au déclencheur. Échap et le fond ferment, sauf
+ * si `fermable` vaut false (décision obligatoire : offre de course, alerte).
+ * `role="alertdialog"` pour une alerte qui demande une réponse.
+ */
+export function Modal({ ouvert, titre, description, onFermer, children, pied, fermable = true, role = 'dialog', taille = 'max-w-lg' }) {
   const idTitre = useId();
+  const idDescription = useId();
   const boite = useRef(null);
+  const fermer = useRef(onFermer);
+  fermer.current = onFermer;
 
   useEffect(() => {
     if (!ouvert) {
@@ -368,13 +379,40 @@ export function Modal({ ouvert, titre, description, onFermer, children, pied }) 
 
     const precedent = document.activeElement;
     const premier = boite.current?.querySelector(
-      'input, select, textarea, button:not([data-fermer]), [href], [tabindex]:not([tabindex="-1"])',
+      'input, select, textarea, button:not([data-fermer]):not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
     );
     (premier ?? boite.current)?.focus();
 
     const touche = (evenement) => {
-      if (evenement.key === 'Escape') {
-        onFermer();
+      if (evenement.key === 'Escape' && fermable) {
+        fermer.current?.();
+        return;
+      }
+
+      if (evenement.key !== 'Tab' || !boite.current) {
+        return;
+      }
+
+      const focusables = [...boite.current.querySelectorAll(SELECTEUR_FOCUSABLE)];
+
+      if (focusables.length === 0) {
+        evenement.preventDefault();
+        boite.current.focus();
+        return;
+      }
+
+      const debut = focusables[0];
+      const fin = focusables[focusables.length - 1];
+
+      if (evenement.shiftKey && (document.activeElement === debut || document.activeElement === boite.current)) {
+        evenement.preventDefault();
+        fin.focus();
+      } else if (!evenement.shiftKey && document.activeElement === fin) {
+        evenement.preventDefault();
+        debut.focus();
+      } else if (!boite.current.contains(document.activeElement)) {
+        evenement.preventDefault();
+        debut.focus();
       }
     };
     document.addEventListener('keydown', touche);
@@ -385,37 +423,40 @@ export function Modal({ ouvert, titre, description, onFermer, children, pied }) 
       document.body.style.overflow = '';
       precedent?.focus?.();
     };
-  }, [ouvert, onFermer]);
+  }, [ouvert, fermable]);
 
   if (!ouvert) {
     return null;
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4">
-      <div aria-hidden="true" onClick={onFermer} className="absolute inset-0 animate-fondu bg-encre-900/45 backdrop-blur-sm" />
+    <div className="fixed inset-0 z-[70] flex items-end justify-center p-0 sm:items-center sm:p-4">
+      <div aria-hidden="true" onClick={fermable ? onFermer : undefined} className="absolute inset-0 animate-fondu bg-encre-900/45 backdrop-blur-sm" />
       <div
         ref={boite}
-        role="dialog"
+        role={role}
         aria-modal="true"
         aria-labelledby={idTitre}
+        aria-describedby={description ? idDescription : undefined}
         tabIndex={-1}
-        className="relative max-h-[92vh] w-full max-w-lg animate-monter overflow-y-auto rounded-t-2xl bg-white p-6 shadow-flottante sm:rounded-2xl"
+        className={`relative max-h-[92vh] w-full ${taille} animate-monter overflow-y-auto rounded-t-2xl bg-white p-6 shadow-flottante outline-none sm:rounded-2xl`}
       >
         <div className="mb-4 flex items-start justify-between gap-4">
           <div>
             <h2 id={idTitre} className="font-display text-xl font-semibold">{titre}</h2>
-            {description ? <p className="mt-1 text-sm text-encre-600">{description}</p> : null}
+            {description ? <p id={idDescription} className="mt-1 text-sm text-encre-600">{description}</p> : null}
           </div>
-          <button
-            type="button"
-            data-fermer
-            onClick={onFermer}
-            aria-label={TEXTES_UI.fermer}
-            className="rounded-lg p-1.5 text-encre-500 transition hover:bg-encre-100 hover:text-encre-800"
-          >
-            <X aria-hidden="true" className="h-5 w-5" />
-          </button>
+          {fermable ? (
+            <button
+              type="button"
+              data-fermer
+              onClick={onFermer}
+              aria-label={TEXTES_UI.fermer}
+              className="rounded-lg p-1.5 text-encre-500 transition hover:bg-encre-100 hover:text-encre-800"
+            >
+              <X aria-hidden="true" className="h-5 w-5" />
+            </button>
+          ) : null}
         </div>
         {children}
         {pied ? <div className="mt-6 flex flex-wrap justify-end gap-2">{pied}</div> : null}

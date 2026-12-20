@@ -69,7 +69,7 @@ class MarcheTest extends TestCase
         $this->assertNotContains((string) $inactif->id, $ids);
 
         $premier = $reponse->json('marches.0');
-        $this->assertSame(['id', 'nom', 'ville'], array_keys($premier));
+        $this->assertSame(['id', 'nom', 'ville', 'latitude', 'longitude'], array_keys($premier));
     }
 
     public function test_un_responsable_modifie_les_regles_de_son_marche(): void
@@ -247,5 +247,66 @@ class MarcheTest extends TestCase
             ->getJson("/api/marche/marches/{$marche->id}/boutiques")
             ->assertStatus(403)
             ->assertJsonPath('code', 'role_insuffisant');
+    }
+
+    public function test_l_admin_renseigne_les_coordonnees_dans_les_bornes(): void
+    {
+        $marche = $this->creerMarche('Marché géolocalisé');
+
+        $this->withHeaders($this->entetesJwt('admin'))
+            ->putJson("/api/marche/marches/{$marche->id}", ['latitude' => 33.5965, 'longitude' => -7.6108])
+            ->assertOk()
+            ->assertJsonPath('marche.latitude', 33.5965)
+            ->assertJsonPath('marche.longitude', -7.6108);
+
+        $this->withHeaders($this->entetesJwt('admin'))
+            ->putJson("/api/marche/marches/{$marche->id}", ['latitude' => 91, 'longitude' => -7.6])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['latitude'], 'details');
+
+        $this->withHeaders($this->entetesJwt('admin'))
+            ->putJson("/api/marche/marches/{$marche->id}", ['latitude' => 33.5, 'longitude' => -181])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['longitude'], 'details');
+
+        // Une seule coordonnée sans l'autre est refusée.
+        $this->withHeaders($this->entetesJwt('admin'))
+            ->postJson('/api/marche/marches', ['nom' => 'Marché incomplet', 'ville' => 'Rabat', 'latitude' => 34.0])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['longitude'], 'details');
+    }
+
+    public function test_la_route_interne_expose_les_coordonnees_avec_le_jeton_de_service(): void
+    {
+        $marche = Marche::create([
+            'nom' => 'Marché interne',
+            'ville' => 'Fès',
+            'adresse' => 'Bab Ftouh',
+            'latitude' => 34.0590,
+            'longitude' => -4.9730,
+            'statut' => 'actif',
+        ]);
+
+        $this->getJson("/interne/marches/{$marche->id}")
+            ->assertStatus(401)
+            ->assertJsonPath('code', 'jeton_service_invalide');
+
+        $this->withHeaders($this->entetesJwt('admin'))
+            ->getJson("/interne/marches/{$marche->id}")
+            ->assertStatus(401);
+
+        $this->withHeaders($this->entetesService())
+            ->getJson("/interne/marches/{$marche->id}")
+            ->assertOk()
+            ->assertJsonPath('marche.nom', 'Marché interne')
+            ->assertJsonPath('marche.adresse', 'Bab Ftouh')
+            ->assertJsonPath('marche.ville', 'Fès')
+            ->assertJsonPath('marche.latitude', 34.059)
+            ->assertJsonPath('marche.longitude', -4.973)
+            ->assertJsonMissingPath('marche.responsable_id');
+
+        $this->withHeaders($this->entetesService())
+            ->getJson('/interne/marches/999999')
+            ->assertNotFound();
     }
 }

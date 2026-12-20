@@ -17,7 +17,13 @@ use InvalidArgumentException;
  *
  *  - livraison.livree  : commande livree et payée, puis commande.client.terminee ;
  *  - livraison.echouee : commande annulee, motif de l'échec,
- *    decision_stock = en_attente ; le stock n'est PAS remis en vente.
+ *    decision_stock = en_attente ; le stock n'est PAS remis en vente ;
+ *  - livraison.acceptee : étape vers_marche (un livreur a accepté l'offre) ;
+ *  - livraison.demarree : commande en_livraison, étape vers_client
+ *    (le livreur a récupéré la commande) ;
+ *  - livraison.proche : étape arrive (livreur à moins de 100 m) ;
+ *  - livraison.sans_livreur : étape sans_livreur (aucun livreur n'a accepté) ;
+ *  - livraison.recherche_relancee : étape recherche (relance du marchand).
  *
  * Tout autre type est acquitté sans effet. Une commande inconnue, ou dont le
  * statut ne permet plus la transition (déjà livrée, annulée par le marchand),
@@ -27,7 +33,23 @@ use InvalidArgumentException;
  */
 class TraitementEvenements
 {
-    private const TYPES_SUPPORTES = ['livraison.livree', 'livraison.echouee'];
+    public const TYPES_SUPPORTES = [
+        'livraison.livree',
+        'livraison.echouee',
+        'livraison.acceptee',
+        'livraison.demarree',
+        'livraison.proche',
+        'livraison.sans_livreur',
+        'livraison.recherche_relancee',
+    ];
+
+    /** Événement => étape copiée dans commandes_client.livraison_etape. */
+    private const ETAPES = [
+        'livraison.acceptee' => 'vers_marche',
+        'livraison.proche' => 'arrive',
+        'livraison.sans_livreur' => 'sans_livreur',
+        'livraison.recherche_relancee' => 'recherche',
+    ];
 
     public function __construct(private readonly ServiceCommandesClient $service) {}
 
@@ -73,8 +95,23 @@ class TraitementEvenements
                 return 'ignore';
             }
 
+            if (isset(self::ETAPES[$type])) {
+                if ($this->service->etapeLivraison($commande, self::ETAPES[$type])) {
+                    return 'traite';
+                }
+
+                Log::warning('Étape de livraison ignorée : statut incompatible.', [
+                    'type' => $type,
+                    'commande_client_id' => (string) $commandeId,
+                    'statut' => $commande->statut,
+                ]);
+
+                return 'ignore';
+            }
+
             try {
                 match ($type) {
+                    'livraison.demarree' => $this->service->livraisonDemarree($commande),
                     'livraison.livree' => $this->service->livree($commande),
                     'livraison.echouee' => $this->service->echecLivraison(
                         $commande,

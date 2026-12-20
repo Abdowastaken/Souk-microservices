@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, RefreshCw, XCircle } from 'lucide-react';
 import { commandesClientApi } from '../../api/commandesClientApi';
 import { BadgeStatutCommandeClient, HistoriqueCommande, LignesCommande } from '../../components/CommandeClient';
+import { SuiviLivraisonClient } from '../../components/livraison/SuiviLivraisonClient';
 import { Alerte, Badge, Button, Card, Modal, Skeleton } from '../../components/ui';
 import { useToast } from '../../context/ToastContext';
 import { useAction } from '../../hooks/useAction';
@@ -14,7 +15,8 @@ import {
   formaterDate,
   formaterDateHeure,
 } from '../../i18n/libelles';
-import { TEXTES_ACHAT, TEXTES_COMMANDES_CLIENT, TEXTES_UI } from '../../i18n/textes';
+import { TEXTES_ACHAT, TEXTES_COMMANDES_CLIENT, TEXTES_SUIVI_LIVRAISON, TEXTES_UI } from '../../i18n/textes';
+import { useEcouteTempsReel } from '../../realtime/TempsReelContext';
 import { ACTUALISATION_MS } from './commun';
 
 const T = TEXTES_COMMANDES_CLIENT;
@@ -41,6 +43,16 @@ export function DetailCommandeClientPage({ id }) {
   const annulation = useAction(commandesClientApi.annuler);
 
   useActualisation(Boolean(commande && !commande.terminee), requete.recharger, ACTUALISATION_MS);
+
+  // Étapes de livraison poussées en temps réel (canal privé du client).
+  useEcouteTempsReel({
+    surNotification: (notification) => {
+      if (String(notification.donnees?.commande_id) === String(id)) {
+        requete.recharger();
+      }
+    },
+    surResynchronisation: requete.recharger,
+  });
 
   async function annuler() {
     const resultat = await annulation.executer(id);
@@ -83,8 +95,8 @@ export function DetailCommandeClientPage({ id }) {
             ) : null}
           </div>
 
-          {commande.statut === 'prete_a_livrer' ? (
-            <Alerte ton="info" titre={T.attenteLivreur}>{T.limiteSuivi}</Alerte>
+          {commande.statut === 'prete_a_livrer' && commande.livraison_etape !== 'vers_marche' && commande.livraison_etape !== 'sans_livreur' ? (
+            <Alerte ton="info">{T.attenteLivreur}</Alerte>
           ) : null}
           {commande.statut === 'prete_a_recuperer' ? <Alerte ton="info">{T.pretRetrait}</Alerte> : null}
           {commande.motif && ['refusee', 'annulee'].includes(commande.statut) ? (
@@ -94,6 +106,11 @@ export function DetailCommandeClientPage({ id }) {
 
           <div className="grid gap-5 lg:grid-cols-[1fr_22rem]">
             <div className="space-y-5">
+              {commande.mode_reception === 'livraison' ? (
+                <Card titre={TEXTES_SUIVI_LIVRAISON.titre}>
+                  <SuiviLivraisonClient commande={commande} />
+                </Card>
+              ) : null}
               <Card titre={T.suivi}>
                 <HistoriqueCommande historique={commande.historique} />
               </Card>
