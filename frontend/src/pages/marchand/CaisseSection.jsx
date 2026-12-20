@@ -156,7 +156,7 @@ export function CaisseSection() {
                   return (
                     <tr
                       key={stock.id}
-                      className={insuffisant ? 'bg-red-50' : undefined}
+                      className={insuffisant ? 'bg-tomate-50' : undefined}
                     >
                       <td className={classesTd}>
                         <span className="font-medium text-encre-900">
@@ -167,7 +167,7 @@ export function CaisseSection() {
                         <span
                           className={
                             stock.sous_seuil
-                              ? 'font-semibold text-amber-700'
+                              ? 'font-semibold text-safran-800'
                               : undefined
                           }
                         >
@@ -199,7 +199,7 @@ export function CaisseSection() {
                           placeholder="0.000"
                         />
                         {insuffisant ? (
-                          <p className="mt-1 text-xs font-medium text-red-600">
+                          <p className="mt-1 text-xs font-medium text-tomate-700">
                             Stock insuffisant ({formaterKg(stock.quantite_kg)} kg
                             disponibles).
                           </p>
@@ -246,7 +246,7 @@ export function CaisseSection() {
         </div>
 
         {lignesInsuffisantes.length > 0 ? (
-          <p className="mt-2 text-sm font-medium text-red-600">
+          <p className="mt-2 text-sm font-medium text-tomate-700">
             Corrigez les quantités dépassant le stock avant d’encaisser.
           </p>
         ) : null}

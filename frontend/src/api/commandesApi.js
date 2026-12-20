@@ -82,7 +82,14 @@ async function suspendreFournisseur(fournisseurId, donnees, marcheId) {
   return data;
 }
 
+/** Statistiques adaptées au rôle (admin, responsable, fournisseur, marchand). */
+async function statistiques(mois) {
+  const { data } = await clientApi.get('/commandes/statistiques', { params: { mois } });
+  return data;
+}
+
 export const commandesApi = {
+  statistiques,
   creerCommande,
   listerCommandes,
   detailCommande,

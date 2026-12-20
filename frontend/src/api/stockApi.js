@@ -45,7 +45,14 @@ async function annulerVente(id) {
   return data.vente;
 }
 
+/** Statistiques du marchand : ventes, top produits, stocks en alerte. */
+async function statistiques(mois) {
+  const { data } = await clientApi.get('/stock/statistiques', { params: { mois } });
+  return data;
+}
+
 export const stockApi = {
+  statistiques,
   listerStocks,
   listerAlertes,
   modifierStock,

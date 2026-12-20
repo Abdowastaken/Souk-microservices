@@ -148,7 +148,7 @@ export function ReclamationsSection() {
                         <span
                           className={
                             Number(reclamation.ecart_pct) > 0
-                              ? 'font-medium text-red-600'
+                              ? 'font-medium text-tomate-700'
                               : 'text-encre-600'
                           }
                         >

@@ -1,47 +1,33 @@
-import { Suspense, lazy, useState } from 'react';
-import { Chargement, Onglets } from '../../components/ui';
+import { EnTetePage } from '../../components/ui';
+import { useSection } from '../../hooks/useSection';
+import { TITRES_ESPACE } from '../../i18n/textes';
+import { LivreursSection } from '../commun/LivreursSection';
 import { AbonnementsSection } from './AbonnementsSection';
-const DashboardSection = lazy(() =>
-  import('./DashboardSection').then((m) => ({ default: m.DashboardSection })),
-);
+import { DashboardSection } from './DashboardSection';
 import { FournisseursSection } from './FournisseursSection';
 import { MarchesSection } from './MarchesSection';
 import { ResponsablesSection } from './ResponsablesSection';
 import { UtilisateursSection } from './UtilisateursSection';
 
-const ONGLETS = [
-  { cle: 'dashboard', libelle: 'Tableau de bord' },
-  { cle: 'marches', libelle: 'Marchés & abonnements' },
-  { cle: 'responsables', libelle: 'Responsables' },
-  { cle: 'fournisseurs', libelle: 'Fournisseurs' },
-  { cle: 'utilisateurs', libelle: 'Utilisateurs' },
-];
-
 export function AdminPage() {
-  const [actif, setActif] = useState('dashboard');
+  const section = useSection('admin');
+  const [titre, description] = TITRES_ESPACE.admin;
 
   return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="text-3xl font-bold text-souk-900">Espace administrateur</h1>
-        <p className="mt-1 text-sm text-encre-600">
-          Marchés, abonnements, responsables, validation fournisseurs et
-          suspension des comptes.
-        </p>
-      </div>
+    <div className="space-y-6">
+      <EnTetePage titre={titre} description={description} />
 
-      <Onglets onglets={ONGLETS} actif={actif} onChange={setActif} />
-
-      {actif === 'dashboard' ? <Suspense fallback={<Chargement />}><DashboardSection /></Suspense> : null}
-      {actif === 'marches' ? (
-        <div className="space-y-5">
+      {section === 'dashboard' ? <DashboardSection /> : null}
+      {section === 'marches' ? (
+        <div className="space-y-6">
           <MarchesSection />
           <AbonnementsSection />
         </div>
       ) : null}
-      {actif === 'responsables' ? <ResponsablesSection /> : null}
-      {actif === 'fournisseurs' ? <FournisseursSection /> : null}
-      {actif === 'utilisateurs' ? <UtilisateursSection /> : null}
+      {section === 'responsables' ? <ResponsablesSection /> : null}
+      {section === 'fournisseurs' ? <FournisseursSection /> : null}
+      {section === 'livreurs' ? <LivreursSection /> : null}
+      {section === 'utilisateurs' ? <UtilisateursSection /> : null}
     </div>
   );
 }

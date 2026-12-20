@@ -75,7 +75,52 @@ async function reactiverUtilisateur(id) {
   return data.utilisateur;
 }
 
+/** Statistiques de la plateforme (admin) : { periode, series, totaux }. */
+async function statistiques(mois) {
+  const { data } = await clientApi.get('/auth/admin/statistiques', { params: { mois } });
+  return data;
+}
+
+/** Client : coordonnées et profil d'analyse (nom, CIN… ne sont pas modifiables). */
+async function modifierProfil(donnees) {
+  const { data } = await clientApi.put('/auth/moi/profil', donnees);
+  return data.utilisateur;
+}
+
+async function changerMotDePasse(donnees) {
+  const { data } = await clientApi.post('/auth/moi/mot-de-passe', donnees);
+  return data;
+}
+
+async function modifierConsentement(consentement) {
+  const { data } = await clientApi.put('/auth/moi/consentement', { consentement_donnees: consentement });
+  return data.utilisateur;
+}
+
+/** Admin ou responsable (limité à son marché par le serveur). */
+async function listerLivreurs(statut = 'en_attente') {
+  const { data } = await clientApi.get('/auth/livreurs', { params: { statut } });
+  return data.livreurs;
+}
+
+async function validerLivreur(id) {
+  const { data } = await clientApi.post(`/auth/livreurs/${id}/valider`);
+  return data.livreur;
+}
+
+async function refuserLivreur(id, motifRefus) {
+  const { data } = await clientApi.post(`/auth/livreurs/${id}/refuser`, { motif_refus: motifRefus });
+  return data.livreur;
+}
+
 export const authApi = {
+  statistiques,
+  modifierProfil,
+  changerMotDePasse,
+  modifierConsentement,
+  listerLivreurs,
+  validerLivreur,
+  refuserLivreur,
   connexion,
   inscription,
   moi,

@@ -1,57 +1,122 @@
 /*
- * Tokens de design SOUK — direction « marché du matin » :
- * vert feuille profond, crème de papier kraft, touches tomate et orange.
- * Toute la palette passe par ce fichier : les écrans héritent du style.
+ * Charte graphique Souk (SOUK-34) : « marché frais », chaleureux et moderne.
+ * Toute la palette passe par ces tokens : les composants n'écrivent jamais
+ * de couleur en hexadécimal, ils utilisent les classes Tailwind générées
+ * (bg-souk-600, text-agrume-700…) ou les variables CSS (--color-graphe-1…).
+ *
+ * Contrastes AA vérifiés : texte encre-500 et plus foncé sur crème ou blanc,
+ * texte blanc sur souk-600 / tomate-600, texte foncé sur agrume et safran.
  */
 @theme {
-  --font-sans: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
-  --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Inter Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
 
-  --color-souk-50: #f3f8ec;
-  --color-souk-100: #e4f0d4;
-  --color-souk-200: #c9e1a9;
-  --color-souk-300: #a5cf78;
-  --color-souk-400: #7fb64d;
-  --color-souk-500: #5f9a33;
-  --color-souk-600: #487d26;
-  --color-souk-700: #386221;
-  --color-souk-800: #2c4d1e;
-  --color-souk-900: #1d3414;
+  /* Vert feuille : couleur primaire */
+  --color-souk-50: #e8f3e5;
+  --color-souk-100: #d1e8cb;
+  --color-souk-200: #a9d3a0;
+  --color-souk-300: #7dbb72;
+  --color-souk-400: #52a049;
+  --color-souk-500: #3a8c3c;
+  --color-souk-600: #2f7d32;
+  --color-souk-700: #256a2a;
+  --color-souk-800: #1c5b24;
+  --color-souk-900: #14532d;
 
-  --color-terre-50: #fff6ee;
-  --color-terre-100: #ffe8d2;
-  --color-terre-200: #ffcfa3;
-  --color-terre-300: #ffb06b;
-  --color-terre-400: #ff8f3a;
-  --color-terre-500: #f2711a;
-  --color-terre-600: #d9540f;
-  --color-terre-700: #b43d0f;
-  --color-terre-800: #8f3114;
-  --color-terre-900: #752a14;
+  /* Orange agrume : accent */
+  --color-agrume-50: #fef3e7;
+  --color-agrume-100: #fde3c4;
+  --color-agrume-200: #fbc78a;
+  --color-agrume-300: #f8aa55;
+  --color-agrume-400: #f59a3c;
+  --color-agrume-500: #f28c28;
+  --color-agrume-600: #d9741a;
+  --color-agrume-700: #a8530f;
+  --color-agrume-800: #8c4510;
+  --color-agrume-900: #6b350f;
 
-  --color-tomate-500: #e63b2e;
-  --color-tomate-600: #c82b21;
+  /* Safran : avertissement */
+  --color-safran-50: #fef8e1;
+  --color-safran-100: #fdedb3;
+  --color-safran-200: #fbdd73;
+  --color-safran-500: #f4b400;
+  --color-safran-700: #9a6b00;
+  --color-safran-800: #7a5400;
 
-  --color-creme: #fbf7ee;
-  --color-kraft: #f3ecdb;
+  /* Tomate : danger */
+  --color-tomate-50: #fcedea;
+  --color-tomate-100: #f8d5ce;
+  --color-tomate-200: #f0ab9e;
+  --color-tomate-500: #d64933;
+  --color-tomate-600: #be3a26;
+  --color-tomate-700: #9f2f1f;
 
-  --color-encre-50: #f8f6f0;
-  --color-encre-100: #efebe0;
-  --color-encre-200: #ddd7c8;
-  --color-encre-300: #bfb8a5;
-  --color-encre-400: #968f7c;
-  --color-encre-500: #756f5e;
-  --color-encre-600: #5a5546;
-  --color-encre-700: #44402f;
-  --color-encre-800: #302d22;
-  --color-encre-900: #1f1d15;
+  /* Terre : secondaire */
+  --color-terre-50: #f6efea;
+  --color-terre-100: #eadbcf;
+  --color-terre-200: #d4b8a2;
+  --color-terre-500: #8a5a3b;
+  --color-terre-600: #74492f;
+  --color-terre-700: #5e3b26;
 
-  --radius-lg: 0.85rem;
-  --radius-xl: 1.25rem;
+  /* Bleu ardoise : information et 3e couleur des graphiques */
+  --color-ardoise-50: #eaf1f6;
+  --color-ardoise-100: #cfe0eb;
+  --color-ardoise-200: #a3c3d8;
+  --color-ardoise-500: #3b6e8f;
+  --color-ardoise-600: #305b77;
+  --color-ardoise-700: #26495f;
 
-  --shadow-carte: 0 1px 2px rgb(29 52 20 / 0.05), 0 18px 40px -18px rgb(29 52 20 / 0.25);
-  --shadow-sm: 0 1px 2px rgb(29 52 20 / 0.06), 0 6px 16px -10px rgb(29 52 20 / 0.18);
+  /* Encre : neutres légèrement verts, du papier au texte */
+  --color-encre-50: #f4f2ec;
+  --color-encre-100: #e9e6dd;
+  --color-encre-200: #d8d4c7;
+  --color-encre-300: #bdb8a8;
+  --color-encre-400: #8f9388;
+  --color-encre-500: #646c62;
+  --color-encre-600: #4d564c;
+  --color-encre-700: #3a443a;
+  --color-encre-800: #2b352b;
+  --color-encre-900: #1f2a1f;
+
+  --color-creme: #fbf7ef;
+  --color-kraft: #f3ecdd;
+
+
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
+
+  --shadow-sm: 0 1px 2px rgb(31 42 31 / 0.05), 0 4px 12px -6px rgb(31 42 31 / 0.12);
+  --shadow-carte: 0 1px 2px rgb(31 42 31 / 0.04), 0 12px 32px -16px rgb(31 42 31 / 0.18);
+  --shadow-flottante: 0 24px 60px -20px rgb(31 42 31 / 0.35);
+
+  --animate-monter: monter 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-fondu: fondu 0.2s ease-out both;
+  --animate-tiroir: tiroir 0.25s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
+
+/*
+ * Palette des graphiques, dans l'ordre imposé par la charte. « static » :
+ * Tailwind n'émet d'ordinaire que les variables utilisées par une classe ;
+ * celles-ci sont lues en JavaScript (usePaletteGraphe) et doivent toujours exister.
+ */
+@theme static {
+  --color-graphe-1: #2f7d32;
+  --color-graphe-2: #f28c28;
+  --color-graphe-3: #3b6e8f;
+  --color-graphe-4: #f4b400;
+  --color-graphe-5: #d64933;
+  --color-graphe-6: #8a5a3b;
+  --color-graphe-grille: #e9e6dd;
+  --color-graphe-texte: #646c62;
+}
+
+@keyframes monter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes fondu { from { opacity: 0; } to { opacity: 1; } }
+@keyframes tiroir { from { transform: translateX(-100%); } to { transform: none; } }
+@keyframes flotter { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes miroiter { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 
 @layer base {
   html {
@@ -59,73 +124,48 @@
     scroll-behavior: smooth;
   }
   body {
-    @apply bg-creme text-encre-800 antialiased;
-    background-image: radial-gradient(rgb(95 154 51 / 0.07) 1px, transparent 1px);
-    background-size: 22px 22px;
+    @apply bg-creme font-sans text-encre-800 antialiased;
   }
-  h1, h2 { font-family: var(--font-display); letter-spacing: -0.01em; }
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+    color: var(--color-encre-900);
+  }
   ::selection { @apply bg-souk-200 text-souk-900; }
+  :focus-visible {
+    outline: 3px solid var(--color-agrume-500);
+    outline-offset: 2px;
+  }
 }
 
-@keyframes flotter { 0%,100% { transform: translateY(0) rotate(var(--r,0deg)); } 50% { transform: translateY(-10px) rotate(var(--r,0deg)); } }
-@keyframes monter { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
-.flotte { animation: flotter 6s ease-in-out infinite; }
-.monte { animation: monter .7s cubic-bezier(.2,.7,.2,1) both; }
-@media (prefers-reduced-motion: reduce) { .flotte, .monte { animation: none; } }
+@layer components {
+  /* Motif zellige : étoile à huit branches en trait fin, très léger. */
+  .motif-zellige {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%232f7d32' stroke-opacity='.09' stroke-width='1.2'%3E%3Cpath d='M32 6l7.6 18.4L58 32l-18.4 7.6L32 58l-7.6-18.4L6 32l18.4-7.6z'/%3E%3Cpath d='M13.6 13.6h36.8v36.8H13.6z' transform='rotate(45 32 32)'/%3E%3Ccircle cx='32' cy='32' r='5'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 64px 64px;
+  }
+  .motif-zellige-clair {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='.1' stroke-width='1.2'%3E%3Cpath d='M32 6l7.6 18.4L58 32l-18.4 7.6L32 58l-7.6-18.4L6 32l18.4-7.6z'/%3E%3Cpath d='M13.6 13.6h36.8v36.8H13.6z' transform='rotate(45 32 32)'/%3E%3Ccircle cx='32' cy='32' r='5'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 64px 64px;
+  }
+  .squelette {
+    background: linear-gradient(90deg, var(--color-encre-100) 25%, var(--color-encre-50) 50%, var(--color-encre-100) 75%);
+    background-size: 200% 100%;
+    animation: miroiter 1.4s ease-in-out infinite;
+  }
+  .flotte { animation: flotter 6s ease-in-out infinite; }
 
-/* ───────────────────────── Animations au défilement (ajout) ─────────────────────────
- * Le composant <Reveal> / la prop `animee` de <Carte> ajoutent la classe .visible
- * quand l'élément entre dans la fenêtre. Tout est neutralisé si l'utilisateur
- * demande moins d'animations.
- */
-.reveal {
-  opacity: 0;
-  transform: translate3d(0, 28px, 0);
-  transition:
-    opacity 0.8s cubic-bezier(0.2, 0.7, 0.2, 1),
-    transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1),
-    filter 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
-  transition-delay: var(--d, 0ms);
-  will-change: opacity, transform;
-}
-.reveal[data-v='gauche'] { transform: translate3d(-56px, 0, 0); }
-.reveal[data-v='droite'] { transform: translate3d(56px, 0, 0); }
-.reveal[data-v='zoom'] { transform: scale(0.9); }
-.reveal[data-v='flou'] { transform: translate3d(0, 18px, 0); filter: blur(10px); }
-.reveal[data-v='rotation'] { transform: translate3d(0, 30px, 0) rotate(-2.5deg); }
-.reveal.visible { opacity: 1; transform: none; filter: none; }
-
-/* Barres / traits qui se dessinent à l'entrée dans l'écran */
-.pousse-y { transform: scaleY(0); transform-origin: bottom; transition: transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1); transition-delay: var(--d, 0ms); }
-.pousse-x { transform: scaleX(0); transform-origin: left; transition: transform 1.1s cubic-bezier(0.2, 0.7, 0.2, 1); transition-delay: var(--d, 0ms); }
-.visible > .pousse-y, .visible .pousse-y, .pousse-y.visible,
-.visible > .pousse-x, .visible .pousse-x, .pousse-x.visible { transform: none; }
-
-/* Bandeau de photos qui défile en continu */
-@keyframes defiler { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-.defile { animation: defiler 60s linear infinite; width: max-content; }
-.defile:hover { animation-play-state: paused; }
-
-/* Barre de progression de lecture */
-.progression-scroll {
-  position: fixed; inset: 0 0 auto 0; height: 3px; z-index: 60; pointer-events: none;
-  background: linear-gradient(90deg, var(--color-souk-400), var(--color-terre-400));
-  transform-origin: left; transform: scaleX(var(--p, 0));
-  opacity: calc(var(--p, 0) * 40);
+  /* Compatibilité : animation d'apparition utilisée par les sections existantes. */
+  .monte { animation: var(--animate-monter); }
+  .reveal { animation: var(--animate-monter); animation-delay: var(--d, 0ms); }
 }
 
-/* Légère entrée des bulles de tableau de bord */
-@keyframes pulse-douce { 0%,100% { opacity: 1; } 50% { opacity: .55; } }
-.pulse-douce { animation: pulse-douce 2.2s ease-in-out infinite; }
-
+/* Moins d'animations sur demande : tout devient instantané. */
 @media (prefers-reduced-motion: reduce) {
-  .reveal, .reveal[data-v] { opacity: 1; transform: none; filter: none; transition: none; }
-  .pousse-y, .pousse-x { transform: none; transition: none; }
-  .defile, .pulse-douce { animation: none; }
-  .progression-scroll { display: none; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
-
-/* Enfants d'un bloc <Reveal> qui apparaissent l'un après l'autre */
-.reveal-enfant { opacity: 0; transform: translate3d(0, 22px, 0); transition: opacity .7s cubic-bezier(.2,.7,.2,1), transform .7s cubic-bezier(.2,.7,.2,1); transition-delay: var(--d, 0ms); }
-.visible > .reveal-enfant { opacity: 1; transform: none; }
-@media (prefers-reduced-motion: reduce) { .reveal-enfant { opacity: 1; transform: none; transition: none; } }

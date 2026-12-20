@@ -135,7 +135,7 @@ export function StrikesSection() {
                           <span
                             className={
                               etat.alerte
-                                ? 'font-semibold text-red-600'
+                                ? 'font-semibold text-tomate-700'
                                 : 'text-encre-700'
                             }
                           >

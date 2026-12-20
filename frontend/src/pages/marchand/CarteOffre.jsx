@@ -5,7 +5,7 @@ import { NIVEAUX_QUALITE } from '../../lib/qualite';
 import { classesBoutonPrimaire, classesChampCompact } from '../../styles/ui';
 
 const STYLE_QUALITE = {
-  extra: 'bg-terre-400 text-souk-900',
+  extra: 'bg-agrume-400 text-souk-900',
   premiere: 'bg-souk-700 text-white',
   deuxieme: 'bg-encre-200 text-encre-800',
 };

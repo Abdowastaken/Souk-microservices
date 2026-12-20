@@ -156,7 +156,7 @@ export function FournisseursSection() {
                           </div>
                         ) : null}
                         {fournisseur.motif_refus ? (
-                          <div className="mt-1 max-w-48 whitespace-normal text-xs text-red-600">
+                          <div className="mt-1 max-w-48 whitespace-normal text-xs text-tomate-700">
                             {fournisseur.motif_refus}
                           </div>
                         ) : null}

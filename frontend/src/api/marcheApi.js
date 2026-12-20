@@ -113,7 +113,14 @@ async function mesLoyers(filtres = {}) {
   return data.loyers;
 }
 
+/** Statistiques d'un marché (admin, responsable de ce marché). */
+async function statistiques(marcheId, mois) {
+  const { data } = await clientApi.get(`/marche/marches/${marcheId}/statistiques`, { params: { mois } });
+  return data;
+}
+
 export const marcheApi = {
+  statistiques,
   listerMarches,
   listerMarchesPublics,
   detailMarche,

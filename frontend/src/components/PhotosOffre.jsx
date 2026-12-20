@@ -9,7 +9,7 @@ import { classesBoutonSecondaire } from '../styles/ui';
  * Images d'une offre : d'abord les photos du fournisseur (localStorage),
  * à défaut des photos réelles du produit (jeux de données ouverts).
  */
-export function imagesOffre(offre, photosFournisseur) {
+function imagesOffre(offre, photosFournisseur) {
   const nom = offre?.produit?.nom ?? offre?.produit_nom ?? '';
 
   if (photosFournisseur?.length) {
@@ -24,7 +24,7 @@ export function imagesOffre(offre, photosFournisseur) {
 function Repli({ nom, className }) {
   return (
     <div
-      className={`flex items-center justify-center bg-gradient-to-br from-souk-100 to-terre-100 font-display text-4xl font-extrabold text-souk-700 ${className}`}
+      className={`flex items-center justify-center bg-gradient-to-br from-souk-100 to-agrume-100 font-display text-4xl font-extrabold text-souk-700 ${className}`}
       aria-label={nom}
     >
       {(nom || '?').slice(0, 1).toUpperCase()}
@@ -145,7 +145,7 @@ export function Visionneuse({ images, indexInitial = 0, titre, onFermer }) {
               type="button"
               onClick={() => setIndex(i)}
               aria-label={`Voir la photo ${i + 1}`}
-              className={`h-14 w-14 overflow-hidden rounded-lg ring-2 transition ${i === index ? 'ring-terre-400' : 'ring-transparent opacity-70 hover:opacity-100'}`}
+              className={`h-14 w-14 overflow-hidden rounded-lg ring-2 transition ${i === index ? 'ring-agrume-400' : 'ring-transparent opacity-70 hover:opacity-100'}`}
             >
               <img src={image.src} alt="" className="h-full w-full object-cover" />
             </button>
@@ -294,7 +294,7 @@ export function ChampPhotosOffre({ photos, onChange, nomProduit }) {
               <li key={src.slice(-32) + i} className="group relative overflow-hidden rounded-lg ring-1 ring-encre-200">
                 <img src={src} alt={`Photo ${i + 1} de l’offre`} className="aspect-square w-full object-cover" />
                 {i === 0 ? (
-                  <span className="absolute left-1.5 top-1.5 rounded-full bg-terre-400 px-2 py-0.5 text-[10px] font-bold text-souk-900">
+                  <span className="absolute left-1.5 top-1.5 rounded-full bg-agrume-400 px-2 py-0.5 text-[10px] font-bold text-souk-900">
                     Principale
                   </span>
                 ) : null}
@@ -311,7 +311,7 @@ export function ChampPhotosOffre({ photos, onChange, nomProduit }) {
                   <button
                     type="button"
                     onClick={() => onChange(photos.filter((_, j) => j !== i))}
-                    className="rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-semibold text-white"
+                    className="rounded bg-tomate-600 px-1.5 py-0.5 text-[10px] font-semibold text-white"
                   >
                     Retirer
                   </button>
@@ -327,7 +327,7 @@ export function ChampPhotosOffre({ photos, onChange, nomProduit }) {
         ) : null}
       </div>
 
-      {erreur ? <p role="alert" className="text-xs font-medium text-red-700">{erreur}</p> : null}
+      {erreur ? <p role="alert" className="text-xs font-medium text-tomate-700">{erreur}</p> : null}
     </div>
   );
 }
