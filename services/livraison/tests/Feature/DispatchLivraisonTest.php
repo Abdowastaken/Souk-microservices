@@ -149,8 +149,10 @@ class DispatchLivraisonTest extends TestCase
             ->assertOk()
             ->assertJsonPath('livraison.etape', 'recherche');
 
-        // Nouveau tour : le livreur pas encore sollicité reçoit l'offre.
-        $this->assertSame('8633', $this->offreActive($livraison)->livreur_id);
+        // Nouveau tour : tous les livreurs redeviennent sollicitables, en
+        // recommençant par le plus proche (relance par tour, changeset 008).
+        $this->assertSame('8631', $this->offreActive($livraison)->livreur_id);
+        $this->assertSame(2, $this->offreActive($livraison)->tour);
         $this->assertCount(1, $this->evenements('livraison.recherche_relancee', $livraison));
 
         // Relancer une recherche active : 409.

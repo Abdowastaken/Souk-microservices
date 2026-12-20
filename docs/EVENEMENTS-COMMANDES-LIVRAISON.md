@@ -132,16 +132,16 @@ Tous les payloads `livraison.*` portent :
 
 | Type | Quand | Champs en plus | Consommateurs |
 |---|---|---|---|
-| `livraison.offre_envoyee` | une offre part vers UN livreur (30 s) | `offre_id, rang, expire_le, delai_s, marche_nom, distance_livreur_marche_m, distance_marche_client_m, frais_livraison` (aucune donnée du client) | notifications (livreur) |
-| `livraison.offre_expiree` | 30 s sans réponse | `offre_id` | notifications (livreur) |
-| `livraison.offre_annulee` | commande annulée | `offre_id` (null pour une course), `course_annulee` | notifications (livreur) |
+| `livraison.offre_envoyee` | une offre part vers UN livreur (30 s) | `offre_id, tour, rang, expire_le, delai_s, marche_nom, distance_livreur_marche_m, distance_marche_client_m, frais_livraison` (aucune donnée du client) | notifications (livreur) |
+| `livraison.offre_expiree` | 30 s sans réponse | `offre_id, tour` | notifications (livreur) |
+| `livraison.offre_annulee` | commande annulée | `offre_id` (null pour une course), `tour`, `course_annulee` | notifications (livreur) |
 | `livraison.acceptee` | un livreur accepte | `offre_id, livreur_prenom` | commandes (`vers_marche`), notifications |
 | `livraison.demarree` | « Récupérée » | — | commandes (`en_livraison`, `vers_client`), notifications |
 | `livraison.proche` | livreur ≤ 100 m de la destination, précision ≤ 80 m, une seule fois | `distance_m, rayon_m` | commandes (`arrive`), notifications (alerte client) |
 | `livraison.livree` | « Livrée » | `date_reelle` | commandes (`livree`, paiement), notifications |
 | `livraison.echouee` | échec signalé ou client injoignable | `motif` (`client_injoignable` ou texte libre), `decision_stock_requise: true` | commandes (`annulee`, décision de stock), notifications |
-| `livraison.sans_livreur` | aucun candidat ou `MAX_OFFRES` atteint | `raison` (`aucun_livreur_disponible`, `offres_epuisees`, `marche_sans_coordonnees`), `offres_envoyees` | commandes (`sans_livreur`), notifications (marchand) |
-| `livraison.recherche_relancee` | le marchand relance | — | commandes (`recherche`) |
+| `livraison.sans_livreur` | aucun candidat ou `MAX_OFFRES` atteint | `raison` (`aucun_livreur_disponible`, `offres_epuisees`, `marche_sans_coordonnees`), `offres_envoyees` (dans le tour), `tour` | commandes (`sans_livreur`), notifications (marchand) |
+| `livraison.recherche_relancee` | le marchand relance une mission « sans livreur » | `tour` (numéro du nouveau tour) | commandes (`recherche`) |
 
 ## Consommés par commandes (`commandes-worker`, queue `souk.commandes.evenements`)
 
@@ -185,10 +185,22 @@ panne de Reverb n'empêche pas l'acquittement : la notification reste en base.
 Un payload sans destinataire numérique part en DLQ sans être marqué traité ;
 `commande.prete_a_livrer` en retrait est acquitté sans notification.
 
+### Tours de recherche
+
+Une mission commence au tour 1 (`livraisons.tour_recherche`). Chaque relance du
+marchand ouvre le tour suivant : dans un tour, un livreur reçoit au plus une
+offre pour la mission (UNIQUE `livraison_id, tour, livreur_id`) ; d'un tour à
+l'autre, il peut la recevoir de nouveau, y compris après un refus ou une
+expiration. `MAX_OFFRES` se compte par tour, et seule une offre du tour en
+cours peut être acceptée ou refusée (409 `offre_expiree` sinon). `rang` reste
+l'ordre d'envoi sur toute la mission. Une relance hors « sans livreur » (y
+compris un second clic simultané) répond 409 `relance_impossible`.
+
 ## Limites connues
 
 1. Course entre « Récupérée » et une annulation du marchand au même instant : les
    deux services peuvent diverger (commande `annulee`, mission `en_cours`).
    Chaque côté journalise le message ignoré ; à surveiller.
-2. Un livreur ne reçoit qu'une offre par mission (UNIQUE `livraison_id, livreur_id`) :
-   une relance ne sollicite que des livreurs pas encore sollicités pour cette mission.
+2. Une relance sans aucun livreur disponible n'est marquée « sans livreur » qu'au
+   passage suivant du ticker (2 s par défaut) : c'est ce délai qui rend un double
+   clic inoffensif (le second reçoit 409).

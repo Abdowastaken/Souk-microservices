@@ -27,6 +27,7 @@ class OffreLivraisonResource extends JsonResource
             'id' => (string) $offre->id,
             'livraison_id' => (string) $offre->livraison_id,
             'statut' => $offre->statut,
+            'tour' => $offre->tour,
             'rang' => $offre->rang,
             'envoyee_le' => $offre->envoyee_le?->toIso8601String(),
             'expire_le' => $offre->expire_le?->toIso8601String(),

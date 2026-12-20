@@ -294,6 +294,7 @@ class ServiceLivraisons
             $this->publier($verrou, 'livraison.offre_annulee', [
                 'livreur_id' => (string) $offre->livreur_id,
                 'offre_id' => (string) $offre->id,
+                'tour' => $offre->tour,
                 'course_annulee' => false,
             ]);
         }
@@ -307,6 +308,7 @@ class ServiceLivraisons
             $this->publier($verrou, 'livraison.offre_annulee', [
                 'livreur_id' => (string) $livreurEngage,
                 'offre_id' => null,
+                'tour' => $verrou->tour_recherche,
                 'course_annulee' => true,
             ]);
         }

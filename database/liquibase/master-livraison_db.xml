@@ -12,5 +12,6 @@
     <include file="changelogs/livraison_db/005-livreurs-disponibilite.sql" relativeToChangelogFile="true"/>
     <include file="changelogs/livraison_db/006-offres-livraison.sql" relativeToChangelogFile="true"/>
     <include file="changelogs/livraison_db/007-outbox-evenements.sql" relativeToChangelogFile="true"/>
+    <include file="changelogs/livraison_db/008-tours-recherche.sql" relativeToChangelogFile="true"/>
 
 </databaseChangeLog>
