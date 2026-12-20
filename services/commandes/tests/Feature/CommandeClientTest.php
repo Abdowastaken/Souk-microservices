@@ -39,6 +39,11 @@ class CommandeClientTest extends TestCase
     /** Réponse simulée de la réservation : null = succès. */
     private ?array $refusReservation = null;
 
+    /** Si renseigné, seul ce marchand voit sa réservation refusée. */
+    private ?string $refusPourMarchand = null;
+
+    private const AUTRE_MARCHE = '7202';
+
     /** Fiche interne simulée du marché (marche) : null = 404. */
     private ?array $marcheSimule = [
         'id' => self::MARCHE, 'nom' => 'Marché central de Casablanca', 'adresse' => 'Derb Omar',
@@ -59,6 +64,8 @@ class CommandeClientTest extends TestCase
             '501' => $this->stockSimule('501', self::MARCHAND, '1', 'Tomate', '9.00', '20.000'),
             '502' => $this->stockSimule('502', self::MARCHAND, '6', 'Orange', '8.50', '10.000'),
             '601' => $this->stockSimule('601', '7102', '4', 'Pomme', '14.00', '5.000'),
+            // Même produit, chez un marchand d'un AUTRE marché.
+            '701' => [...$this->stockSimule('701', '7103', '1', 'Tomate', '7.00', '30.000'), 'marche_id' => self::AUTRE_MARCHE],
         ];
 
         Http::fake(function (RequeteHttp $requete) {
@@ -71,7 +78,10 @@ class CommandeClientTest extends TestCase
             }
 
             if (str_ends_with($url, '/api/stock/interne/reservations-client')) {
-                return $this->refusReservation !== null
+                $refuse = $this->refusReservation !== null
+                    && ($this->refusPourMarchand === null || $this->refusPourMarchand === (string) $requete->data()['marchand_id']);
+
+                return $refuse
                     ? Http::response($this->refusReservation, 409)
                     : Http::response(['commande_client_id' => (string) $requete->data()['commande_client_id'], 'reservations' => []], 201);
             }
@@ -217,19 +227,72 @@ class CommandeClientTest extends TestCase
         $this->assertFalse(Schema::hasColumn('paniers', 'total'));
     }
 
-    public function test_un_panier_ne_contient_qu_un_marchand(): void
+    public function test_un_panier_accepte_plusieurs_marchands_du_meme_marche(): void
+    {
+        $this->ajouter('501', 2)->assertCreated()->assertJsonPath('panier.marchand_id', self::MARCHAND);
+
+        // Pomme chez 7102, même marché 7201 : acceptée dans le même panier.
+        $panier = $this->ajouter('601', 1)->assertCreated()
+            ->assertJsonCount(2, 'panier.lignes')
+            ->assertJsonPath('panier.marchand_id', null)
+            ->assertJsonPath('panier.marche_id', self::MARCHE)
+            ->assertJsonPath('panier.nombre_marchands', 2)
+            ->assertJsonPath('panier.lignes.1.marchand_id', '7102')
+            ->assertJsonPath('panier.sous_total', '32.00')
+            // Une commande, donc une course, par marchand.
+            ->assertJsonPath('panier.frais_livraison_par_commande', '10.00')
+            ->assertJsonPath('panier.frais_livraison', '20.00')
+            ->assertJsonPath('panier.problemes', 0)
+            ->json('panier.marchands');
+
+        $this->assertSame([
+            ['marchand_id' => self::MARCHAND, 'nombre_articles' => 1, 'sous_total' => '18.00', 'frais_livraison' => '10.00'],
+            ['marchand_id' => '7102', 'nombre_articles' => 1, 'sous_total' => '14.00', 'frais_livraison' => '10.00'],
+        ], $panier);
+    }
+
+    public function test_un_panier_refuse_un_produit_d_un_autre_marche(): void
     {
         $this->ajouter('501', 1)->assertCreated();
+        $this->ajouter('601', 1)->assertCreated();
 
-        $this->ajouter('601', 1)->assertStatus(409)
-            ->assertJsonPath('code', 'panier_autre_marchand')
-            ->assertJsonPath('details.marchand_panier_id', self::MARCHAND)
-            ->assertJsonPath('details.marchand_produit_id', '7102');
+        $this->ajouter('701', 1)->assertStatus(409)
+            ->assertJsonPath('code', 'panier_autre_marche')
+            ->assertJsonPath('details.marche_panier_id', self::MARCHE)
+            ->assertJsonPath('details.marche_produit_id', self::AUTRE_MARCHE);
 
-        // Une fois vidé, le panier accepte un autre marchand.
+        $this->withHeaders($this->client())->getJson('/api/commandes/client/panier')
+            ->assertJsonPath('panier.nombre_articles', 2);
+
+        // Une fois vidé, le panier accepte l'autre marché.
         $this->withHeaders($this->client())->deleteJson('/api/commandes/client/panier')->assertOk()
             ->assertJsonPath('panier.nombre_articles', 0);
-        $this->ajouter('601', 1)->assertCreated()->assertJsonPath('panier.marchand_id', '7102');
+        $this->ajouter('701', 1)->assertCreated()->assertJsonPath('panier.marche_id', self::AUTRE_MARCHE);
+    }
+
+    public function test_un_stock_sans_marche_ne_se_melange_qu_avec_son_marchand(): void
+    {
+        // Stock ancien, pas encore rattaché (stocks:rattacher-marches).
+        $this->stocks['801'] = [...$this->stockSimule('801', '7104', '6', 'Orange', '8.00', '9.000'), 'marche_id' => null];
+        $this->stocks['802'] = [...$this->stockSimule('802', '7104', '4', 'Pomme', '12.00', '9.000'), 'marche_id' => null];
+
+        $this->ajouter('801', 1)->assertCreated();
+        $this->ajouter('802', 1)->assertCreated()->assertJsonPath('panier.nombre_marchands', 1);
+        $this->ajouter('501', 1)->assertStatus(409)->assertJsonPath('code', 'panier_autre_marche');
+    }
+
+    public function test_un_produit_change_de_marche_est_signale_dans_le_panier(): void
+    {
+        $this->ajouter('501', 1)->assertCreated();
+        $this->ajouter('601', 1)->assertCreated();
+        $this->stocks['601']['marche_id'] = self::AUTRE_MARCHE;
+
+        $this->withHeaders($this->client())->getJson('/api/commandes/client/panier')->assertOk()
+            ->assertJsonPath('panier.problemes', 1)
+            ->assertJsonPath('panier.lignes.1.valide', false)
+            ->assertJsonPath('panier.sous_total', '9.00');
+
+        $this->validerLivraison()->assertUnprocessable()->assertJsonPath('code', 'stock_introuvable');
     }
 
     public function test_modification_retrait_et_vidage(): void
@@ -310,6 +373,93 @@ class CommandeClientTest extends TestCase
             ->assertJsonPath('commande.sous_total', '26.50')
             ->assertJsonPath('commande.actions', ['annuler'])
             ->assertJsonPath('commande.historique.0.statut', 'en_attente');
+    }
+
+    public function test_validation_d_un_panier_multi_marchands_cree_une_commande_par_marchand(): void
+    {
+        $this->ajouter('501', 2)->assertCreated();
+        $this->ajouter('502', 1)->assertCreated();
+        $this->ajouter('601', 1.5)->assertCreated();
+        $avant = CommandeClient::query()->count();
+
+        $reponse = $this->validerLivraison()->assertCreated()
+            ->assertJsonCount(2, 'commandes')
+            ->assertJsonPath('commande.id', fn ($id) => $id !== null);
+
+        $this->assertSame($avant + 2, CommandeClient::query()->count());
+        $ids = array_column($reponse->json('commandes'), 'id');
+        $this->assertSame($reponse->json('commande.id'), $ids[0]);
+
+        $commandes = CommandeClient::query()->whereIn('id', $ids)->get()->keyBy('marchand_id');
+        $this->assertEqualsCanonicalizing([self::MARCHAND, '7102'], $commandes->keys()->all());
+
+        // Tomate 2 x 9 + orange 1 x 8.50 + 10 de frais chez 7101 ; pomme 1.5 x 14 + 10 chez 7102.
+        $this->assertSame('36.50', (string) $commandes[self::MARCHAND]->montant_total);
+        $this->assertSame('31.00', (string) $commandes['7102']->montant_total);
+
+        foreach ($commandes as $commande) {
+            $this->assertSame(self::MARCHE, $commande->marche_id);
+            $this->assertSame('10.00', (string) $commande->frais_livraison);
+            $this->assertSame('12 rue Ibn Battouta', $commande->adresse_livraison);
+            $this->assertSame('33.573100', (string) $commande->destination_latitude);
+            $this->assertSame(['en_attente'], $commande->historique()->pluck('statut')->all());
+        }
+
+        $this->assertSame(2, $commandes[self::MARCHAND]->lignes()->count());
+        $this->assertSame(['601'], $commandes['7102']->lignes()->pluck('stock_id')->map(fn ($id) => (string) $id)->all());
+
+        // Une réservation par commande, chacune pour son seul marchand.
+        $reservations = Http::recorded(fn (RequeteHttp $r) => str_ends_with($r->url(), '/reservations-client'))
+            ->map(fn (array $paire) => $paire[0]->data());
+        $this->assertCount(2, $reservations);
+
+        foreach ($reservations as $donnees) {
+            $commande = CommandeClient::query()->findOrFail($donnees['commande_client_id']);
+            $this->assertSame((string) $commande->marchand_id, (string) $donnees['marchand_id']);
+            $this->assertCount($commande->lignes()->count(), $donnees['lignes']);
+        }
+
+        // Chaque marchand ne voit que sa commande.
+        $this->withHeaders($this->marchand('7102'))->getJson('/api/commandes/client/'.$commandes[self::MARCHAND]->id)->assertForbidden();
+        $this->withHeaders($this->marchand('7102'))->getJson('/api/commandes/client/'.$commandes['7102']->id)->assertOk();
+
+        $this->withHeaders($this->client())->getJson('/api/commandes/client/panier')->assertJsonPath('panier.nombre_articles', 0);
+    }
+
+    public function test_validation_multi_marchands_tout_ou_rien(): void
+    {
+        $this->ajouter('501', 2)->assertCreated();
+        $this->ajouter('601', 1)->assertCreated();
+        $avant = CommandeClient::query()->count();
+
+        // La réservation du second marchand échoue : la première est libérée.
+        $this->refusPourMarchand = '7102';
+        $this->refusReservation = [
+            'erreur' => 'Stock insuffisant : Pomme (demandé 1.000 kg, disponible 0.000 kg).',
+            'code' => 'stock_insuffisant',
+            'details' => [['stock_id' => '601', 'produit_nom' => 'Pomme', 'demande_kg' => '1.000', 'disponible_kg' => '0.000']],
+        ];
+
+        $this->validerLivraison()->assertStatus(409)->assertJsonPath('code', 'stock_insuffisant');
+
+        $this->assertSame($avant, CommandeClient::query()->count());
+        $this->assertSame(2, $this->appelsStock('/reservations-client'));
+        $this->assertSame(1, $this->appelsStock('/liberer'));
+        $this->withHeaders($this->client())->getJson('/api/commandes/client/panier')->assertJsonPath('panier.nombre_articles', 2);
+    }
+
+    public function test_validation_retrait_multi_marchands_sans_frais(): void
+    {
+        $this->ajouter('501', 1)->assertCreated();
+        $this->ajouter('601', 1)->assertCreated();
+
+        $commandes = $this->withHeaders($this->client())->postJson('/api/commandes/client/panier/valider', [
+            'mode_reception' => 'retrait',
+            'telephone_contact' => '0600000007',
+        ])->assertCreated()->assertJsonCount(2, 'commandes')->json('commandes');
+
+        $this->assertSame(['9.00', '14.00'], array_column($commandes, 'montant_total'));
+        $this->assertSame(['0.00', '0.00'], array_column($commandes, 'frais_livraison'));
     }
 
     public function test_validation_retrait_sans_frais(): void

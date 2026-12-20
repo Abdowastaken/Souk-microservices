@@ -8,7 +8,7 @@ import { usePanier } from '../../context/PanierContext';
 import { formaterMontant, formaterPrixKg } from '../../i18n/libelles';
 import { TEXTES_ACHAT, TEXTES_UI } from '../../i18n/textes';
 import { classesBoutonPrimaire } from '../../styles/ui';
-import { additionner, arrondirAuPas } from './commun';
+import { additionner, arrondirAuPas, grouperParMarchand } from './commun';
 
 const T = TEXTES_ACHAT.panier;
 
@@ -79,7 +79,10 @@ function Ligne({ libelle, valeur, fort = false }) {
   );
 }
 
-/** Panier (repris de b70cf22) : un seul marchand, prix relus par le backend. */
+/**
+ * Panier (repris de b70cf22) : plusieurs marchands d'un même marché, lignes
+ * regroupées par marchand (une commande chacun), prix relus par le backend.
+ */
 export function PanierPage() {
   const { panier, pret, chargement, erreur, recharger, modifier, retirer, vider } = usePanier();
   const [occupe, setOccupe] = useState(false);
@@ -148,6 +151,19 @@ export function PanierPage() {
   }
 
   const bloque = panier.problemes > 0 || occupe || chargement;
+  const groupes = grouperParMarchand(panier.lignes);
+  const plusieurs = groupes.length > 1;
+  const sousTotaux = Object.fromEntries((panier.marchands ?? []).map((m) => [String(m.marchand_id), m.sous_total]));
+  const lignesDe = (lignes) =>
+    lignes.map((ligne) => (
+      <LignePanier
+        key={`${ligne.stock_id}-${ligne.quantite_kg}`}
+        ligne={ligne}
+        occupe={occupe}
+        onModifier={modifierLigne}
+        onRetirer={(stockId) => void executer(() => retirer(stockId))}
+      />
+    ));
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
@@ -156,22 +172,37 @@ export function PanierPage() {
         description={
           <span className="inline-flex items-center gap-1.5">
             <Store aria-hidden="true" className="h-4 w-4" />
-            {TEXTES_ACHAT.chezMarchand(panier.marchand_id)}
+            {plusieurs ? T.plusieursMarchands(groupes.length) : TEXTES_ACHAT.chezMarchand(groupes[0].marchand_id)}
           </span>
         }
       >
         {erreurAction ? <Alerte>{erreurAction}</Alerte> : null}
-        <ul className="divide-y divide-encre-100">
-          {panier.lignes.map((ligne) => (
-            <LignePanier
-              key={`${ligne.stock_id}-${ligne.quantite_kg}`}
-              ligne={ligne}
-              occupe={occupe}
-              onModifier={modifierLigne}
-              onRetirer={(stockId) => void executer(() => retirer(stockId))}
-            />
-          ))}
-        </ul>
+        {plusieurs ? (
+          <div className="space-y-5">
+            {groupes.map((groupe) => (
+              <section
+                key={groupe.marchand_id ?? 'inconnu'}
+                aria-labelledby={`panier-marchand-${groupe.marchand_id}`}
+                className="rounded-2xl border border-encre-100 bg-creme px-4"
+              >
+                <header className="flex flex-wrap items-center justify-between gap-2 border-b border-encre-100 py-3">
+                  <h3 id={`panier-marchand-${groupe.marchand_id}`} className="inline-flex items-center gap-1.5 text-sm font-semibold text-encre-800">
+                    <Store aria-hidden="true" className="h-4 w-4 text-souk-700" />
+                    {TEXTES_ACHAT.chezMarchand(groupe.marchand_id)}
+                  </h3>
+                  {sousTotaux[String(groupe.marchand_id)] !== undefined ? (
+                    <p className="text-sm tabular-nums text-encre-600">
+                      {T.sousTotalMarchand(`${formaterMontant(sousTotaux[String(groupe.marchand_id)])} DH`)}
+                    </p>
+                  ) : null}
+                </header>
+                <ul className="divide-y divide-encre-100">{lignesDe(groupe.lignes)}</ul>
+              </section>
+            ))}
+          </div>
+        ) : (
+          <ul className="divide-y divide-encre-100">{lignesDe(panier.lignes)}</ul>
+        )}
       </Card>
 
       <aside className="h-fit space-y-4 rounded-2xl border border-encre-200/70 bg-white p-5 shadow-carte lg:sticky lg:top-24">
@@ -179,7 +210,11 @@ export function PanierPage() {
         <dl className="space-y-2 text-sm">
           <Ligne libelle={T.sousTotal} valeur={`${formaterMontant(panier.sous_total)} DH`} />
           <Ligne libelle={T.fraisLivraison} valeur={`${formaterMontant(panier.frais_livraison)} DH`} />
-          <p className="text-xs text-encre-500">{T.fraisAide}</p>
+          <p className="text-xs text-encre-500">
+            {plusieurs && panier.frais_livraison_par_commande
+              ? `${T.fraisAide} ${T.fraisParMarchand(`${formaterMontant(panier.frais_livraison_par_commande)} DH`, groupes.length)}`
+              : T.fraisAide}
+          </p>
           <div className="space-y-1.5 border-t border-encre-100 pt-3">
             <Ligne fort libelle={T.totalLivraison} valeur={`${formaterMontant(additionner(panier.sous_total, panier.frais_livraison))} DH`} />
             <Ligne libelle={T.totalRetrait} valeur={`${formaterMontant(panier.sous_total)} DH`} />
