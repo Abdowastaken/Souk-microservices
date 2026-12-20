@@ -22,6 +22,11 @@ class Livraison extends Model
     /** Statuts où un livreur est engagé sur la course. */
     public const STATUTS_ACTIFS = ['acceptee', 'en_cours'];
 
+    /** Une mission commence au tour de recherche 1 (DEFAULT de la colonne). */
+    protected $attributes = [
+        'tour_recherche' => 1,
+    ];
+
     protected $fillable = [
         'commande_id',
         'client_id',
@@ -51,6 +56,7 @@ class Livraison extends Model
         'statut',
         'motif_echec',
         'recherche_depuis_le',
+        'tour_recherche',
         'sans_livreur_le',
         'recuperee_le',
         'proche_notifie_le',
@@ -74,6 +80,7 @@ class Livraison extends Model
         'frais_livraison' => 'decimal:2',
         'lignes_json' => 'array',
         'recherche_depuis_le' => 'datetime',
+        'tour_recherche' => 'integer',
         'sans_livreur_le' => 'datetime',
         'recuperee_le' => 'datetime',
         'proche_notifie_le' => 'datetime',

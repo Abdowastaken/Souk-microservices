@@ -18,7 +18,13 @@ use Throwable;
  * Candidat : disponible, validé (auth-users, cache 60 s), rattaché à un marché
  * de la MÊME ville que celui de la mission, position récente
  * (POSITION_PEREMPTION_S), sans course active, sans autre offre en attente,
- * et n'ayant jamais reçu d'offre pour cette mission.
+ * et n'ayant pas encore reçu d'offre pour cette mission DANS LE TOUR EN COURS.
+ *
+ * Tours de recherche : une mission commence au tour 1 ; chaque relance du
+ * marchand ouvre le tour suivant (livraisons.tour_recherche). Les offres des
+ * tours précédents ne comptent plus : un livreur qui a refusé ou laissé
+ * expirer peut être sollicité de nouveau. MAX_OFFRES se compte par tour, et
+ * seule une offre du tour en cours peut être acceptée ou refusée.
  *
  * Une offre expire après DELAI_OFFRE_S ; un refus ou une expiration envoie
  * l'offre suivante. Après MAX_OFFRES offres dans un tour de recherche, ou
@@ -66,7 +72,7 @@ class DispatchLivraison
     /**
      * À appeler avec la mission verrouillée (lockForUpdate) dans la transaction.
      */
-    public function envoyerSuivanteVerrouillee(Livraison $livraison): ?OffreLivraison
+    public function envoyerSuivanteVerrouillee(Livraison $livraison, bool $marquerSiAucun = true): ?OffreLivraison
     {
         if ($livraison->statut !== 'a_affecter' || $livraison->livreur_id !== null || $livraison->sans_livreur_le !== null) {
             return null;
@@ -74,6 +80,7 @@ class DispatchLivraison
 
         $offreActive = OffreLivraison::query()
             ->where('livraison_id', $livraison->id)
+            ->where('tour', $livraison->tour_recherche)
             ->where('statut', 'envoyee')
             ->exists();
 
@@ -89,7 +96,7 @@ class DispatchLivraison
 
         $offresDuTour = OffreLivraison::query()
             ->where('livraison_id', $livraison->id)
-            ->where('envoyee_le', '>=', $livraison->recherche_depuis_le ?? $livraison->created_at)
+            ->where('tour', $livraison->tour_recherche)
             ->count();
 
         if ($offresDuTour >= (int) config('livraison.max_offres')) {
@@ -106,7 +113,11 @@ class DispatchLivraison
             }
         }
 
-        $this->marquerSansLivreur($livraison, 'aucun_livreur_disponible');
+        // Relance sans candidat : le ticker marque « sans livreur » au passage
+        // suivant, ce qui garde la relance idempotente face à un double clic.
+        if ($marquerSiAucun) {
+            $this->marquerSansLivreur($livraison, 'aucun_livreur_disponible');
+        }
 
         return null;
     }
@@ -117,11 +128,13 @@ class DispatchLivraison
     public function expirerOffres(int $lot = 100): int
     {
         $livraisonIds = OffreLivraison::query()
-            ->where('statut', 'envoyee')
-            ->where('expire_le', '<=', now())
-            ->orderBy('expire_le')
+            ->join('livraisons', 'livraisons.id', '=', 'offres_livraison.livraison_id')
+            ->whereColumn('offres_livraison.tour', 'livraisons.tour_recherche')
+            ->where('offres_livraison.statut', 'envoyee')
+            ->where('offres_livraison.expire_le', '<=', now())
+            ->orderBy('offres_livraison.expire_le')
             ->limit($lot)
-            ->pluck('livraison_id')
+            ->pluck('offres_livraison.livraison_id')
             ->unique();
 
         $expirees = 0;
@@ -133,6 +146,7 @@ class DispatchLivraison
 
                 $offres = OffreLivraison::query()
                     ->where('livraison_id', $verrou->id)
+                    ->where('tour', $verrou->tour_recherche)
                     ->where('statut', 'envoyee')
                     ->where('expire_le', '<=', now())
                     ->lockForUpdate()
@@ -143,6 +157,7 @@ class DispatchLivraison
                     $this->livraisons->publier($verrou, 'livraison.offre_expiree', [
                         'livreur_id' => (string) $offre->livreur_id,
                         'offre_id' => (string) $offre->id,
+                        'tour' => $offre->tour,
                     ]);
                 }
 
@@ -169,6 +184,7 @@ class DispatchLivraison
                 $requete->selectRaw('1')
                     ->from('offres_livraison')
                     ->whereColumn('offres_livraison.livraison_id', 'livraisons.id')
+                    ->whereColumn('offres_livraison.tour', 'livraisons.tour_recherche')
                     ->where('offres_livraison.statut', 'envoyee');
             })
             ->orderBy('id')
@@ -201,6 +217,7 @@ class DispatchLivraison
             ->where('livreur_id', $livreurId)
             ->where('statut', 'envoyee')
             ->where('expire_le', '>', now())
+            ->whereHas('livraison', fn ($requete) => $requete->whereColumn('livraisons.tour_recherche', 'offres_livraison.tour'))
             ->orderByDesc('id')
             ->first();
     }
@@ -221,8 +238,10 @@ class DispatchLivraison
             $verrou = Livraison::query()->lockForUpdate()->findOrFail($offre->livraison_id);
             $maintenant = now();
 
+            // Une offre d'un tour précédent n'est jamais acceptable.
             $offreAcceptee = DB::table('offres_livraison')
                 ->where('id', $offre->id)
+                ->where('tour', $verrou->tour_recherche)
                 ->where('statut', 'envoyee')
                 ->where('expire_le', '>', $maintenant)
                 ->update(['statut' => 'acceptee', 'repondue_le' => $maintenant]);
@@ -274,6 +293,7 @@ class DispatchLivraison
 
             $refusee = DB::table('offres_livraison')
                 ->where('id', $offre->id)
+                ->where('tour', $verrou->tour_recherche)
                 ->where('statut', 'envoyee')
                 ->where('expire_le', '>', now())
                 ->update(['statut' => 'refusee', 'repondue_le' => now()]);
@@ -304,6 +324,7 @@ class DispatchLivraison
 
                 DB::table('offres_livraison')
                     ->where('livraison_id', $verrou->id)
+                    ->where('tour', $verrou->tour_recherche)
                     ->where('livreur_id', $livreurId)
                     ->where('statut', 'envoyee')
                     ->update(['statut' => 'refusee', 'repondue_le' => now()]);
@@ -314,9 +335,14 @@ class DispatchLivraison
     }
 
     /**
-     * Relance par le marchand d'une mission restée sans livreur : nouveau tour
-     * de recherche (MAX_OFFRES de nouveau) auprès des livreurs pas encore
-     * sollicités pour cette mission.
+     * Relance par le marchand d'une mission restée sans livreur : ouvre le tour
+     * de recherche suivant (MAX_OFFRES de nouveau), où tous les livreurs
+     * éligibles peuvent être sollicités, y compris ceux des tours précédents.
+     *
+     * Sûre en concurrence : la mission est verrouillée (SELECT ... FOR UPDATE)
+     * et n'est plus « sans livreur » après la relance, même sans candidat
+     * immédiat (le ticker la marquera au passage suivant) : un second clic
+     * simultané reçoit 409 relance_impossible.
      */
     public function relancer(string $commandeId, string $marchandId): Livraison
     {
@@ -336,12 +362,20 @@ class DispatchLivraison
                 );
             }
 
-            $verrou->update(['sans_livreur_le' => null, 'recherche_depuis_le' => now()]);
+            // Une offre restée « envoyée » d'un tour précédent ne doit plus
+            // pouvoir être acceptée : elle est close sans notification.
+            DB::table('offres_livraison')
+                ->where('livraison_id', $verrou->id)
+                ->where('statut', 'envoyee')
+                ->update(['statut' => 'expiree']);
 
-            $this->livraisons->tracer($verrou, 'a_affecter', 'a_affecter', 'Recherche d’un livreur relancee par le marchand.', $marchandId, 'marchand');
-            $this->livraisons->publier($verrou, 'livraison.recherche_relancee');
+            $tour = $verrou->tour_recherche + 1;
+            $verrou->update(['sans_livreur_le' => null, 'recherche_depuis_le' => now(), 'tour_recherche' => $tour]);
 
-            $this->envoyerSuivanteVerrouillee($verrou);
+            $this->livraisons->tracer($verrou, 'a_affecter', 'a_affecter', 'Recherche d’un livreur relancee par le marchand (tour '.$tour.').', $marchandId, 'marchand');
+            $this->livraisons->publier($verrou, 'livraison.recherche_relancee', ['tour' => $tour]);
+
+            $this->envoyerSuivanteVerrouillee($verrou, marquerSiAucun: false);
 
             return $verrou->fresh(['historique']);
         });
@@ -369,7 +403,7 @@ class DispatchLivraison
                 AND NOT EXISTS (SELECT 1 FROM offres_livraison o
                                  WHERE o.livreur_id = d.livreur_id AND o.statut = \'envoyee\')
                 AND NOT EXISTS (SELECT 1 FROM offres_livraison o
-                                 WHERE o.livraison_id = ? AND o.livreur_id = d.livreur_id)
+                                 WHERE o.livraison_id = ? AND o.tour = ? AND o.livreur_id = d.livreur_id)
               ORDER BY distance_m ASC, d.livreur_id ASC
               LIMIT 10',
             [
@@ -378,6 +412,7 @@ class DispatchLivraison
                 $livraison->marche_ville_normalisee,
                 $seuil,
                 $livraison->id,
+                $livraison->tour_recherche,
             ],
         );
     }
@@ -418,6 +453,7 @@ class DispatchLivraison
         $offre = OffreLivraison::create([
             'livraison_id' => $livraison->id,
             'livreur_id' => $livreurId,
+            'tour' => $livraison->tour_recherche,
             'rang' => $rang,
             'distance_m' => $distanceM,
             'statut' => 'envoyee',
@@ -429,6 +465,7 @@ class DispatchLivraison
         $this->livraisons->publier($livraison, 'livraison.offre_envoyee', [
             'livreur_id' => $livreurId,
             'offre_id' => (string) $offre->id,
+            'tour' => $livraison->tour_recherche,
             'rang' => $rang,
             'expire_le' => $offre->expire_le->toIso8601String(),
             'delai_s' => $delai,
@@ -487,7 +524,7 @@ class DispatchLivraison
 
     private function marquerSansLivreur(Livraison $livraison, string $raison): void
     {
-        $offres = OffreLivraison::query()->where('livraison_id', $livraison->id)->count();
+        $offres = OffreLivraison::query()->where('livraison_id', $livraison->id)->where('tour', $livraison->tour_recherche)->count();
 
         $livraison->update(['sans_livreur_le' => now()]);
 
@@ -495,6 +532,7 @@ class DispatchLivraison
         $this->livraisons->publier($livraison, 'livraison.sans_livreur', [
             'raison' => $raison,
             'offres_envoyees' => $offres,
+            'tour' => $livraison->tour_recherche,
         ]);
     }
 
