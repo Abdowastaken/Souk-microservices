@@ -1,0 +1,71 @@
+# Surcharge Compose du pipeline Jenkins (infra/Jenkinsfile).
+#
+# Le pipeline tourne sur le démon Docker de l'hôte, à côté de la pile de
+# développement (projet « souk »). Il utilise le projet « souk-ci » et cette
+# surcharge retire tout ce qui entrerait en conflit avec la pile de dev :
+#   - noms de conteneurs fixes (souk-mysql…) ;
+#   - ports publiés sur l'hôte (3307, 5672…) ;
+#   - tags d'images (souk/<service>:local) : la CI construit ses propres tags.
+# Réseau et volumes sont déjà propres au projet (souk-ci_souk, souk-ci_mysql_data).
+services:
+  mysql:
+    container_name: !reset null
+    ports: !reset []
+  liquibase:
+    container_name: !reset null
+  rabbitmq:
+    container_name: !reset null
+    ports: !reset []
+
+  auth-users:
+    image: souk-ci/auth-users:ci
+    container_name: !reset null
+    ports: !reset []
+  marche:
+    image: souk-ci/marche:ci
+    container_name: !reset null
+    ports: !reset []
+  catalogue:
+    image: souk-ci/catalogue:ci
+    container_name: !reset null
+    ports: !reset []
+  catalogue-worker:
+    image: souk-ci/catalogue:ci
+    container_name: !reset null
+  commandes:
+    image: souk-ci/commandes:ci
+    container_name: !reset null
+    ports: !reset []
+  commandes-worker:
+    image: souk-ci/commandes:ci
+    container_name: !reset null
+  commandes-outbox:
+    image: souk-ci/commandes:ci
+    container_name: !reset null
+  stock-ventes:
+    image: souk-ci/stock-ventes:ci
+    container_name: !reset null
+    ports: !reset []
+  stock-ventes-worker:
+    image: souk-ci/stock-ventes:ci
+    container_name: !reset null
+  livraison:
+    image: souk-ci/livraison:ci
+    container_name: !reset null
+    ports: !reset []
+  livraison-worker:
+    image: souk-ci/livraison:ci
+    container_name: !reset null
+  livraison-ticker:
+    image: souk-ci/livraison:ci
+    container_name: !reset null
+  notifications:
+    image: souk-ci/notifications:ci
+    container_name: !reset null
+    ports: !reset []
+  notifications-reverb:
+    image: souk-ci/notifications:ci
+    container_name: !reset null
+  notifications-consumer:
+    image: souk-ci/notifications:ci
+    container_name: !reset null

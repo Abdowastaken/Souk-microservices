@@ -694,12 +694,55 @@ services:
     networks:
       - souk
 
+  # -------------------------------------------------------------------------
+  # Jenkins (CI locale) : profil « ci », absent de `docker compose up`.
+  #   docker compose --profile ci up -d --build jenkins  ->  http://localhost:8081
+  # Le pipeline (infra/Jenkinsfile) pilote le démon Docker de l'hôte et tourne
+  # dans le projet isolé « souk-ci » (infra/jenkins/docker-compose.ci.yml).
+  #
+  # JENKINS_HOME est monté au chemin RÉEL du volume dans le démon Docker : les
+  # chemins relatifs du compose (./database/init…) lus depuis l'espace de
+  # travail du job désignent ainsi des dossiers que le démon voit aussi.
+  # -------------------------------------------------------------------------
+  jenkins:
+    build:
+      context: ./infra/jenkins
+    image: souk/jenkins:local
+    container_name: souk-jenkins
+    profiles: ["ci"]
+    restart: unless-stopped
+    # Accès au socket Docker (root:root 660 sous Docker Desktop ; sous Linux,
+    # mettre le GID du groupe docker dans DOCKER_GID).
+    group_add:
+      - "${DOCKER_GID:-0}"
+    environment:
+      JENKINS_HOME: /var/lib/docker/volumes/souk_jenkins_home/_data
+      JENKINS_ADMIN_ID: ${JENKINS_ADMIN_ID:-admin}
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:-souk}
+      JENKINS_PORT: ${JENKINS_PORT:-8081}
+    ports:
+      - "${JENKINS_PORT:-8081}:8080"
+      - "${JENKINS_AGENT_PORT:-50000}:50000"
+    volumes:
+      - jenkins_home:/var/lib/docker/volumes/souk_jenkins_home/_data
+      - /var/run/docker.sock:/var/run/docker.sock
+      # Dépôt local, en lecture seule : le job le clone (file:///souk-repo.git).
+      - ./.git:/souk-repo.git:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/login"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
 volumes:
   mysql_data:
   rabbitmq_data:
   frontend_node_modules:
   prometheus_data:
   grafana_data:
+  jenkins_home:
+    name: souk_jenkins_home
 
 networks:
   souk:

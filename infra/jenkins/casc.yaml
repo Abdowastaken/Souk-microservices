@@ -1,0 +1,55 @@
+# Configuration de Jenkins par le code (plugin configuration-as-code).
+# Les identifiants viennent de l'environnement du conteneur
+# (JENKINS_ADMIN_ID / JENKINS_ADMIN_PASSWORD, voir .env.example).
+jenkins:
+  systemMessage: "SOUK : intégration continue locale. Job : souk-pipeline (infra/Jenkinsfile)."
+  numExecutors: 2
+  mode: NORMAL
+  # Garde-fou global : tout build (même un ancien Jenkinsfile sans isolation)
+  # utilise le projet compose souk-ci, jamais la pile de développement « souk ».
+  globalNodeProperties:
+    - envVars:
+        env:
+          - key: COMPOSE_PROJECT_NAME
+            value: souk-ci
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "${JENKINS_ADMIN_ID:-admin}"
+          name: "Administrateur SOUK"
+          password: "${JENKINS_ADMIN_PASSWORD}"
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+
+unclassified:
+  location:
+    url: "http://localhost:${JENKINS_PORT:-8081}/"
+
+jobs:
+  - script: |
+      pipelineJob('souk-pipeline') {
+        description('Pipeline SOUK : tests des 7 microservices, workers, build du frontend, validation Liquibase. Source : dépôt local monté dans Jenkins (/souk-repo.git), branche au choix.')
+        parameters {
+          stringParam('BRANCHE', 'main', 'Branche du dépôt local à tester (ex. main, fixation).')
+        }
+        logRotator {
+          numToKeep(20)
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote {
+                  url('file:///souk-repo.git')
+                }
+                // ^${…} : échappement JCasC, la valeur est lue par Jenkins au lancement.
+                branch('^${BRANCHE}')
+              }
+            }
+            scriptPath('infra/Jenkinsfile')
+            lightweight(false)
+          }
+        }
+      }
